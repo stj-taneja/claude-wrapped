@@ -117,7 +117,12 @@ async function exportSlides({ htmlPath, outDir, png = true, video = false, cut =
       const mp4 = path.join(outDir, `claude-wrapped-${cut}.mp4`);
       const args = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-'];
       if (music) args.push('-i', music, '-af', `afade=t=out:st=${Math.max(0, duration - 2)}:d=2`, '-shortest', '-c:a', 'aac', '-b:a', '192k');
-      args.push('-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'medium', '-movflags', '+faststart', mp4);
+      // Chrome's JPEG frames are full-range BT.601. Convert to limited-range BT.709 and tag it, so phones and Instagram show the true colours.
+      args.push('-vf', 'scale=out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p',
+        '-c:v', 'libx264', '-crf', '18', '-preset', 'medium',
+        '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
+        '-x264-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709:range=tv',
+        '-movflags', '+faststart', mp4);
       const ff = spawn('ffmpeg', args, { stdio: ['pipe', 'ignore', 'inherit'] });
       const done = new Promise((res, rej) => ff.on('close', (c) => (c === 0 ? res() : rej(new Error('ffmpeg failed')))));
       const t0 = Date.now();

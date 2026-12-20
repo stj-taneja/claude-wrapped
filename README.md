@@ -45,7 +45,7 @@ node bin/claude-wrapped.js --video --png
 
 - `--video` renders `claude-wrapped-reel.mp4`: 1080×1920, 30 fps, about 50 seconds, ready for Reels and Stories. Add `--cut full` for every slide.
 - `--music song.mp3` lays a track under the video and fades it out at the end.
-- `--png` saves every slide plus the share card in 4 colours as 1080×1920 images, for a carousel.
+- `--png` saves every slide plus the share card in 4 styles as 1080×1920 images, for a carousel.
 
 Video and PNG export use the Chrome, Edge or Brave already on your computer, plus [ffmpeg](https://ffmpeg.org) for the video (`brew install ffmpeg`). They need Node 22 or newer. No npm packages.
 
@@ -69,7 +69,7 @@ Video and PNG export use the Chrome, Edge or Brave already on your computer, plu
 | **Word of the year** | Your most-used word, questions, swears, your most-sent message |
 | **The fine print** | A sticker wall of silly counts: "You're absolutely right"s, pleases, times you hit stop, commits, apologies |
 | **Personality** | e.g. *The Midnight Builder* or *The Daylight Orchestrator*, with traits |
-| **Share card** | Everything on one card, in 4 colours |
+| **Share card** | Everything on one card, in 4 styles |
 
 ## Options
 
@@ -78,7 +78,7 @@ Video and PNG export use the Chrome, Edge or Brave already on your computer, plu
 --all                use your whole history
 --name Alex          the name on the slides
 --out <folder>       where to save
---private            hide project names and prompt text (good before posting)
+--private            hide project names, prompt text and the Top projects slide (good before posting)
 --plan 200           your monthly plan price, to show how much value you got
 --claude-ai <file>   add your claude.ai chats (see below)
 --png / --video      export images / an MP4
@@ -121,8 +121,8 @@ Your data never leaves your machine. The page is one self-contained HTML file; i
 If a user pastes this repo and asks for their Claude Wrapped, here's the whole job. The tool has no dependencies, makes no network calls except loading fonts in the page, only reads the user's local Claude logs, and writes into one output folder.
 
 1. Check `node -v`. It needs Node 18+, and Node 22+ for the video and slides. If Node is missing, point them to https://nodejs.org.
-2. Ask, in one question, whether they'll post it publicly. If yes, add `--private`, which hides project names and their first prompt.
-3. Run this with a long timeout (it takes 1 to 3 minutes; allow 10), using their first name if you know it:
+2. Ask, in one question, what first name should go on the slides and whether they'll post it publicly. If they'll post it, add `--private`: it hides project names, their first prompt, their most-sent messages and the Top projects slide. Their word of the year still comes from their own prompts, so suggest a glance at that slide before posting.
+3. Run this with a long timeout (it takes 1 to 3 minutes; allow 10), with the name they gave. Without `--name` it falls back to their git or computer username, which may not be what they want on a public post:
    ```bash
    npx -y github:stj-taneja/claude-wrapped --video --png --out "$HOME/claude-wrapped-2026" --name "First"
    ```

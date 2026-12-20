@@ -19,7 +19,7 @@ const HELP = `
   --out <folder>       Where to save (default: ./claude-wrapped-<year>)
   --claude-ai <file>   Add a claude.ai export (conversations.json from Settings → Privacy → Export data)
   --plan <usd>         Your monthly plan price, to show how much value you got (e.g. 200)
-  --private            Hide project names and prompt text
+  --private            Hide project names, prompt text and the Top projects slide
   --png                Also save every slide as a 1080x1920 PNG (needs Chrome)
   --video              Also render an Instagram-ready MP4 (needs Chrome and ffmpeg)
   --cut <full|reel>    Which slides go in the video (default: reel, about 50 seconds)

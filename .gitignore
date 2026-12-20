@@ -1,0 +1,3 @@
+node_modules/
+claude-wrapped-*/
+.DS_Store

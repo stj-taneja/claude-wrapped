@@ -1,0 +1,38 @@
+{
+  "name": "claude-wrapped",
+  "version": "1.0.0",
+  "description": "Your year with Claude, Spotify Wrapped style. Reads your local Claude Code and Cowork history and turns it into a story, a share card and an Instagram-ready video.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stj-taneja/claude-wrapped.git"
+  },
+  "homepage": "https://github.com/stj-taneja/claude-wrapped#readme",
+  "bugs": {
+    "url": "https://github.com/stj-taneja/claude-wrapped/issues"
+  },
+  "bin": {
+    "claude-wrapped": "bin/claude-wrapped.js"
+  },
+  "scripts": {
+    "start": "node bin/claude-wrapped.js",
+    "demo": "node bin/claude-wrapped.js --demo"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "bin",
+    "src",
+    "scripts",
+    "template",
+    "examples"
+  ],
+  "keywords": [
+    "claude",
+    "claude-code",
+    "wrapped",
+    "stats",
+    "year-in-review"
+  ],
+  "license": "MIT"
+}

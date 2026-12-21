@@ -85,7 +85,7 @@ Video and PNG export use the Chrome, Edge or Brave already on your computer, plu
 ## Options
 
 ```
---year 2025          wrap another year (default: this year)
+--year 2025          wrap another year (default: this year, or last year if it's January)
 --all                use your whole history
 --name Alex          the name on the slides
 --out <folder>       where to save
@@ -118,6 +118,14 @@ Clone it into your skills folder and type `/claude-wrapped` in Claude Code:
 git clone https://github.com/stj-taneja/claude-wrapped ~/.claude/skills/claude-wrapped
 ```
 
+## Only seeing the last month?
+
+Claude Code deletes terminal sessions you haven't used for 30 days, unless you change that setting, so your Wrapped may only go back about a month. (Sessions from the Claude desktop app are kept.) The tool prints the dates it covers. It can't bring back deleted sessions, but you can keep more from now on by adding this to `~/.claude/settings.json` (just the `cleanupPeriodDays` part if the file already has settings in it):
+
+```json
+{ "cleanupPeriodDays": 365 }
+```
+
 ## Where the numbers come from
 
 - **Claude Code** keeps a log of every session in `~/.claude/projects/`: timestamps, models, token usage, tool calls and its own running cost. **Cowork** sessions in the desktop app are read from its `local-agent-mode-sessions` folder.
@@ -139,7 +147,7 @@ If a user pastes this repo and asks for their Claude Wrapped, here's the whole j
    npx -y github:stj-taneja/claude-wrapped --video --png --out "$HOME/claude-wrapped-2026" --name "First"
    ```
 4. If it prints `ffmpeg not found`, offer to install it (`brew install ffmpeg` on macOS, `winget install Gyan.FFmpeg` on Windows, `sudo apt install ffmpeg` on Linux), then run step 3 again.
-5. Tell them where everything is: `index.html` (the story, it opens by itself; the music starts on the first tap, and the last slide has a **Share to your Story** button), `claude-wrapped-reel.mp4` (the Reel, with its own soundtrack) and `slides/` (the PNGs and share cards). Give them the headline numbers the command printed and their personality. Offer to swap the soundtrack for their own song (`--music song.mp3`) or make it silent (`--no-music`). Don't quote prompt text from their history in the chat.
+5. Tell them where everything is: `index.html` (the story, it opens by itself; the music starts on the first tap, and the last slide has a **Share to your Story** button), `claude-wrapped-reel.mp4` (the Reel, with its own soundtrack) and `slides/` (the PNGs and share cards). Give them the headline numbers the command printed, the dates it covers and their personality. If it only covers about the last month, explain why (see "Only seeing the last month?" above), and only change their settings if they ask. Offer to swap the soundtrack for their own song (`--music song.mp3`) or make it silent (`--no-music`). Don't quote prompt text from their history in the chat.
 
 If they want `/claude-wrapped` for next time, clone this repo into `~/.claude/skills/claude-wrapped`.
 

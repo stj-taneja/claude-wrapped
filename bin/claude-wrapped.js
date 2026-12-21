@@ -91,7 +91,8 @@ function openFile(file) {
 
 async function main() {
   const o = parseArgs(process.argv.slice(2));
-  const year = o.all ? null : o.year || new Date().getFullYear();
+  const today = new Date();
+  const year = o.all ? null : o.year || today.getFullYear() - (today.getMonth() === 0 ? 1 : 0); // in January, wrap the year that just ended
   const name = o.name || defaultName();
   console.log(`\n  ✦ Claude Wrapped ${year || 'all-time'}\n`);
 
@@ -105,6 +106,7 @@ async function main() {
   if (!stats.prompts) {
     console.log(`\n  No Claude activity found for ${year || 'any year'}.`);
     console.log('  This reads Claude Code history from ~/.claude/projects and Cowork sessions from the Claude desktop app.');
+    if (year) console.log('  For another year add --year <yyyy>, or --all for everything.');
     console.log('  Only use claude.ai in the browser? Export your data there and pass --claude-ai <conversations.json>.\n');
     process.exit(1);
   }
@@ -125,12 +127,13 @@ async function main() {
 
   const S = stats, F = data.fun;
   const fmt = (n) => Math.round(n).toLocaleString('en-US');
+  const dayOf = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const big = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : fmt(n));
   console.log(`
   ${fmt(S.sessions)} sessions · ${fmt(S.prompts)} prompts · ${fmt(F.hours)} hours
   ${big(S.tokens.total)} tokens · ~${fmt(F.waterL)} L of water · ~$${fmt(S.cost.total)} at API prices
   You are: ${F.persona.title}
-
+${S.range && S.range.first ? `  Covers ${dayOf(S.range.first)} to ${dayOf(S.range.last)}\n` : ''}
   Saved to ${htmlPath}`);
 
   // Always try to save the share card into the page (for its Share button); PNGs and the video only when asked.

@@ -35,7 +35,7 @@ git clone https://github.com/stj-taneja/claude-wrapped && cd claude-wrapped
 node bin/claude-wrapped.js
 ```
 
-It reads your logs (about 15 seconds for a heavy year), saves `claude-wrapped-2026/index.html` and opens it. Tap or use the arrow keys, space pauses, and the music starts on your first tap (**M** mutes it). The last slide is your share card: press **C** or **Card colour** to change its colour.
+It reads your logs (about 15 seconds for a heavy year), saves `claude-wrapped-2026/index.html` and opens it. Tap or use the arrow keys, hold or press space to pause, and the sound starts on your first tap (**M** mutes it). The music follows you: each slide has its own section of the song, and each number has its own quiet sound as it counts up and lands on the beat. The last slide is your share card: press **C** or **Card colour** to change its colour.
 
 ### Share it to your Story
 
@@ -54,7 +54,8 @@ node bin/claude-wrapped.js --video --png
 
 - `--video` renders `claude-wrapped-reel.mp4`: 1080×1920, 30 fps, about 50 seconds, ready for Reels and Stories. Add `--cut full` for every slide.
 - The video comes with its own soundtrack: an original synth-pop track generated in code, so it's free to post. The beat drops on the first slide change, breaks down under "The fine print" and drops again on your personality.
-- `--music song.mp3` uses your own song instead, faded out at the end. `--no-music` makes it silent, if you'd rather add a trending sound in Instagram.
+- Every slide has its own subtle sound effects, also made in code: typing for your prompts, drips for the water, pages for the words, a cash register for the receipt. The music dips a little while a number climbs, and the number lands on the beat.
+- `--music song.mp3` uses your own song instead, faded out at the end and without the sound effects. `--no-music` makes it silent, if you'd rather add a trending sound in Instagram.
 - `--png` saves every slide plus the share card in 4 styles as 1080×1920 images, for a carousel.
 
 Video and PNG export use the Chrome, Edge or Brave already on your computer, plus [ffmpeg](https://ffmpeg.org) for the video (`brew install ffmpeg`). They need Node 22 or newer. No npm packages.
@@ -148,5 +149,6 @@ If they want `/claude-wrapped` for next time, clone this repo into `~/.claude/sk
 - `src/analyze.js`: what gets counted
 - `src/fun.js`: the comparisons and the personality rules
 - `src/music.js`: the soundtrack (chords, drums and song form, all in code)
+- `src/sfx.js`: the sound effects, one set per slide, and the mix for the video
 
 MIT licensed.

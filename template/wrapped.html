@@ -86,6 +86,12 @@ body.export .taps, body.record .taps { display: none; }
 /* ---------- entrance animations, played when a slide becomes active ---------- */
 .a { opacity: 0; }
 .active .a { animation: var(--an, up) var(--du, 900ms) var(--ease) var(--d, 0ms) both; }
+.num-xl .num { display: inline-block; transform-origin: 0 60%; }
+.active .num-xl .num { animation: landed 420ms ease-out var(--land, 2000ms) both; }
+@keyframes landed { 0% { transform: none; } 22% { transform: scale(1.045); } 100% { transform: none; } }
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.active .flash { animation: flash 420ms ease-out 480ms both; }
+@keyframes flash { 0% { opacity: 0; } 12% { opacity: .5; } 100% { opacity: 0; } }
 @keyframes up    { from { opacity: 0; transform: translateY(90px); } to { opacity: 1; transform: none; } }
 @keyframes fade  { from { opacity: 0; } to { opacity: 1; } }
 @keyframes left  { from { opacity: 0; transform: translateX(-160px); } to { opacity: 1; transform: none; } }
@@ -235,10 +241,12 @@ body.live.at-end .sharefab { display: inline-flex; }
 body.export .sharefab, body.record .sharefab, body.export .toast, body.record .toast { display: none !important; }
 
 body.static .a { animation: none !important; opacity: 1 !important; }
+body.static .num, body.static .flash { animation: none !important; }
 body.static .tube path { animation: none !important; }
 body.static .spin, body.static .spinr, body.static .float, body.static .drift, body.static .breathe, body.static .ticker .tk, body.static .wave { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .active .a { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+  .active .num, .active .flash { animation: none !important; }
   .spin, .spinr, .float, .drift, .breathe, .ticker .tk, .wave { animation: none !important; }
 }
 .empty { display: grid; place-items: center; height: 100%; text-align: center; padding: 80px; }
@@ -268,6 +276,7 @@ body.static .spin, body.static .spinr, body.static .float, body.static .drift, b
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script id="musicEngine">/*__MUSIC_ENGINE__*/</script>
+<script id="sfxEngine">/*__SFX_ENGINE__*/</script>
 <script>window.CARDS = /*__SHARE_CARDS__*/null;</script>
 <script>window.WRAPPED = /*__WRAPPED_DATA__*/null;</script>
 <script>
@@ -311,7 +320,8 @@ const TOOL_NAMES = {
 
 // helpers: animated element attrs, count-up numbers
 const A = (an, d, cls = '', st = '') => `class="a ${cls}" style="--an:${an};--d:${d}ms;${st}"`;
-const num = (v, dec = 0, d = 250) => `<span class="num" data-v="${v}" data-dec="${dec}" data-d="${d}">${nf(v, dec)}</span>`;
+// a number that counts up. Slides start on a bar of the music, and 2000 ms later is the next downbeat, so that's where numbers land.
+const num = (v, dec = 0, d = 250, land = 2000) => `<span class="num" style="--land:${land}ms" data-v="${v}" data-dec="${dec}" data-d="${d}" data-land="${land}">${nf(v, dec)}</span>`;
 
 // ---------- decorative pieces ----------
 function starPath(points, r1, r2, cx = 100, cy = 100) {
@@ -360,7 +370,7 @@ function buildSlides(W) {
   const yr = M.year || 'All-time';
   const out = [];
   const LIGHT = ['t-tomato', 't-acid', 't-pink', 't-cream', 't-sun', 't-lilac', 't-sky'];
-  const add = (id, theme, html, bg = '', opts = {}) => out.push({ id, theme, html, bg, dur: opts.dur || 7000, light: LIGHT.includes(theme) });
+  const add = (id, theme, html, bg = '', opts = {}) => out.push({ id, theme, html, bg, dur: opts.dur || 8000, light: LIGHT.includes(theme) });
   const t = S.tokens;
   const w0 = S.topWords[0];
   const P = F.persona;
@@ -371,7 +381,7 @@ function buildSlides(W) {
     <div ${A('fade', 100, 'label', 'color:var(--acid)')}>${esc(M.name)}, this is your</div>
     <div class="mt2" style="display:flex;flex-direction:column;align-items:flex-start;gap:14px">
       <div ${A('slam', 250, 'h0 hl', '--hb:var(--acid);--hf:var(--ink);font-size:250px;--du:1000ms')}>${esc(yr)}</div>
-      <div ${A('left', 550, 'h0 hl', '--hb:var(--cream);--hf:var(--ink)')}>Claude</div>
+      <div ${A('left', 500, 'h0 hl', '--hb:var(--cream);--hf:var(--ink)')}>Claude</div>
       <div ${A('left', 750, 'h0 hl', '--hb:var(--tomato);--hf:var(--ink)')}>Wrapped</div>
     </div>
     <div ${A('up', 1150, 'body mt3', 'max-width:780px')}>Every session, every prompt, every late night. Your year with Claude, wrapped into one story.</div>`,
@@ -416,10 +426,10 @@ function buildSlides(W) {
     <div ${A('up', 650, 'unit')}>prompts</div>
     <div ${A('up', 950, 'body mt3', 'max-width:880px')}>and typed <b>${nf(S.promptWords)} words</b>. That's <span class="hl" style="--hb:var(--acid);--hf:var(--ink)">${smart(F.yourNovels)} novels</span> of instructions.</div>
     <div class="chips mt3">
-      <div ${A('pop', 1300, 'chip fill')}>${nf(S.questions)} questions</div>
-      ${S.images ? `<div ${A('pop', 1450, 'chip')}>${nf(S.images)} screenshots</div>` : ''}
-      <div ${A('pop', 1600, 'chip')}>${smart(F.promptsPerDay)} a day</div>
-      ${S.interruptions ? `<div ${A('pop', 1750, 'chip')}>hit stop ${nf(S.interruptions)}×</div>` : ''}
+      <div ${A('pop', 2125, 'chip fill')}>${nf(S.questions)} questions</div>
+      ${S.images ? `<div ${A('pop', 2375, 'chip')}>${nf(S.images)} screenshots</div>` : ''}
+      <div ${A('pop', 2625, 'chip')}>${smart(F.promptsPerDay)} a day</div>
+      ${S.interruptions ? `<div ${A('pop', 2875, 'chip')}>hit stop ${nf(S.interruptions)}×</div>` : ''}
     </div>`,
     deco.check('left:-200px;right:-200px;bottom:-40px;height:620px', 'rgba(18,18,18,.55)', 110).replace('class="op-check"', 'class="op-check floor"') +
     deco.burst('width:300px;right:-40px;top:200px;--sp:30s', 'var(--acid)') +
@@ -443,7 +453,7 @@ function buildSlides(W) {
     <div ${A('up', 1600, 'body mt3', 'max-width:900px')}>Printed out, that's a stack of paper <b>${F.stackM >= 1000 ? nf(F.stackM / 1000, 1) + ' km' : nf(F.stackM) + ' m'} tall</b>. ${F.burjKhalifas >= 1 ? `<span class="hl" style="--hb:var(--acid);--hf:var(--ink)">${smart(F.burjKhalifas)}× the Burj Khalifa.</span>` : `<span class="hl" style="--hb:var(--acid);--hf:var(--ink)">${smart(F.eiffels)}× the Eiffel Tower.</span>`}</div>
     ${F.wikipedias >= 0.1 ? `<div ${A('up', 1800, 'small mt2', 'opacity:.85')}>Or ${smart(F.wikipedias)}× all of English Wikipedia.</div>` : ''}`,
     deco.rings('width:1100px;height:1100px;right:-560px;top:-380px;--sp:8s', 'rgba(198,255,61,.14)') +
-    deco.star('width:200px;right:50px;bottom:170px;--sp:22s', 'var(--pink)', 12, 60), { dur: 8000 });
+    deco.star('width:200px;right:50px;bottom:170px;--sp:22s', 'var(--pink)', 12, 60));
 
   // 6. Claude's words
   const [cv, cu, cd] = compact(F.claudeWords);
@@ -455,7 +465,7 @@ function buildSlides(W) {
     <div ${A('slam', 350, 'num-xl fit mt2', 'color:var(--tomato);--du:1000ms')}>${num(cv, cd, 350)}</div>
     <div ${A('up', 650, 'unit')}>${cu} words</div>
     <div ${A('up', 950, 'body mt3', 'max-width:900px')}>${F.harryPotters >= 1 ? `That's the whole Harry Potter series, <span class="hl" style="--hb:var(--ink);--hf:var(--cream)">${smart(F.harryPotters)} times over.</span>` : `That's <b>${smart(F.novelsByClaude)} novels</b>.`}</div>
-    <div class="books mt3">${Array.from({ length: nBooks }, (_, i) => `<i class="a" style="--an:growY;--d:${1200 + i * 16}ms;--du:600ms;height:${110 + ((i * 37) % 5) * 16}px;background:${bookColors[i % 7]}"></i>`).join('')}</div>
+    <div class="books mt3">${Array.from({ length: nBooks }, (_, i) => `<i class="a" style="--an:growY;--d:${1900 + i * 12.5}ms;--du:600ms;height:${110 + ((i * 37) % 5) * 16}px;background:${bookColors[i % 7]}"></i>`).join('')}</div>
     <div ${A('fade', 1700, 'foot mt1')}>${F.harryPotters * 7 > 69 ? 'each spine is one Harry Potter book (we ran out of shelf)' : 'each spine is one Harry Potter book'}</div>
     ${t.thinking ? `<div ${A('up', 1900, 'small mt2')}>Plus <b>${short(F.thinkingWords)} words</b> it thought quietly to itself.</div>` : ''}`,
     deco.stripes('width:560px;height:560px;right:-240px;bottom:-220px;border-radius:50%', 'rgba(255,90,54,.85)') +
@@ -470,13 +480,13 @@ function buildSlides(W) {
     <div ${A('up', 650, 'unit')}>liters of water</div>
     <div class="grid2 mt3">
       <div ${A('up', 1000, 'tile')}><div class="tn ac">${smart(F.bottles)}</div><div class="tl">bottles of water</div></div>
-      <div ${A('up', 1150, 'tile')}><div class="tn ac">${smart(F.showers)}</div><div class="tl">8-minute showers</div></div>
-      <div ${A('up', 1300, 'tile')}><div class="tn ac">${smart(F.kwh)}</div><div class="tl">kWh of electricity</div></div>
-      <div ${A('up', 1450, 'tile')}><div class="tn ac">${short(F.phoneCharges)}</div><div class="tl">phone charges</div></div>
+      <div ${A('up', 1125, 'tile')}><div class="tn ac">${smart(F.showers)}</div><div class="tl">8-minute showers</div></div>
+      <div ${A('up', 1250, 'tile')}><div class="tn ac">${smart(F.kwh)}</div><div class="tl">kWh of electricity</div></div>
+      <div ${A('up', 1375, 'tile')}><div class="tn ac">${short(F.phoneCharges)}</div><div class="tl">phone charges</div></div>
     </div>
     <div ${A('fade', 1900, 'foot mt2')}>Napkin maths: ~0.5 Wh per 1K output-equivalent tokens, ~1.8 L of cooling water per kWh. Real numbers vary a lot.</div>`,
     `<svg class="wave" style="animation:wave 7s linear infinite" viewBox="0 0 2160 360" preserveAspectRatio="none"><path fill="rgba(139,235,255,.26)" d="M0,130 C180,40 360,40 540,130 S900,220 1080,130 S1440,40 1620,130 S1980,220 2160,130 L2160,360 L0,360Z"/></svg>` +
-    `<svg class="wave" style="animation:wave 11s linear infinite reverse;bottom:-70px" viewBox="0 0 2160 360" preserveAspectRatio="none"><path fill="rgba(139,235,255,.16)" d="M0,160 C180,70 360,70 540,160 S900,250 1080,160 S1440,70 1620,160 S1980,250 2160,160 L2160,360 L0,360Z"/></svg>`, { dur: 7500 });
+    `<svg class="wave" style="animation:wave 11s linear infinite reverse;bottom:-70px" viewBox="0 0 2160 360" preserveAspectRatio="none"><path fill="rgba(139,235,255,.16)" d="M0,160 C180,70 360,70 540,160 S900,250 1080,160 S1440,70 1620,160 S1980,250 2160,160 L2160,360 L0,360Z"/></svg>`);
 
   // 8. receipt
   const plan = F.plan;
@@ -493,7 +503,7 @@ function buildSlides(W) {
       <div class="ln"><span>Electricity</span><span>${smart(F.kwh)} kWh</span></div>
       <div class="ln"><span>Water</span><span>${smart(F.waterL)} L</span></div>
       <div class="dash"></div>
-      <div class="ln total"><span>TOTAL</span><span>$${num(Math.round(S.cost.total), 0, 1300)}</span></div>
+      <div class="ln total"><span>TOTAL</span><span>$${num(Math.round(S.cost.total), 0, 1300, 3000)}</span></div>
       <div class="ln" style="font-size:23px;opacity:.65"><span>at API list prices</span><span>${plan ? `you paid ~$${nf(plan.paid)}` : `= ${short(F.lattes)} lattes`}</span></div>
       <div class="code"></div>
       <div class="thanks">THANK YOU FOR THINKING WITH US</div>
@@ -501,7 +511,7 @@ function buildSlides(W) {
     <div ${A('up', 1700, 'h2 mt4', 'text-align:center')}>${plan ? `That's <span class="hl" style="--hb:var(--ink);--hf:var(--acid)">${smart(plan.multiple)}×</span> what you paid.` : `<span class="hl" style="--hb:var(--ink);--hf:var(--acid)">Worth every token.</span>`}</div>`,
     deco.stripes('inset:0;opacity:.18', 'var(--ink)') +
     deco.burst('width:320px;left:-90px;top:190px;--sp:26s', 'var(--violet)') +
-    deco.star('width:200px;right:-30px;bottom:300px;--sp:20s', 'var(--tomato)', 6, 50), { dur: 7500 });
+    deco.star('width:200px;right:-30px;bottom:300px;--sp:20s', 'var(--tomato)', 6, 50));
 
   // 9. top model
   if (S.models.length) {
@@ -509,14 +519,14 @@ function buildSlides(W) {
     const [fam, ...ver] = m0.name.split(' ');
     add('model', 't-sun', `
       <div ${A('fade', 100, 'label')}>Your top model</div>
-      <div ${A('slam', 250, 'num-xl fit mt2', '--du:1100ms;font-size:300px')}>${esc(fam)}</div>
-      ${ver.length ? `<div ${A('slam', 450, 'num-xl', '--du:1100ms;font-size:300px;color:var(--tomato)')}>${esc(ver.join(' '))}</div>` : ''}
+      <div ${A('slam', 375, 'num-xl fit mt2', '--du:1100ms;font-size:300px')}>${esc(fam)}</div>
+      ${ver.length ? `<div ${A('slam', 625, 'num-xl', '--du:1100ms;font-size:300px;color:var(--tomato)')}>${esc(ver.join(' '))}</div>` : ''}
       <div ${A('up', 850, 'body mt3')}><span class="hl" style="--hb:var(--ink);--hf:var(--sun)">${Math.round(m0.share * 100)}%</span> of everything Claude wrote you. ${nf(m0.calls)} replies.</div>
       ${rest.length ? `<div ${A('fade', 1100, 'label mt4', 'font-size:24px;opacity:.7')}>The rest of your lineup</div>` : ''}
       <div class="list mt2">${rest.slice(0, 4).map((m, i) => `
-        <div ${A('left', 1200 + i * 140, 'item')}>
+        <div ${A('left', 1125 + i * 125, 'item')}>
           <div class="n" style="font-size:60px">${i + 2}</div>
-          <div><div class="name" style="font-size:44px">${esc(m.name)}</div><div ${A('grow', 1400 + i * 140, 'bar', `width:${Math.max(2, (m.share / rest[0].share) * 100)}%`)}></div></div>
+          <div><div class="name" style="font-size:44px">${esc(m.name)}</div><div ${A('grow', 1325 + i * 125, 'bar', `width:${Math.max(2, (m.share / rest[0].share) * 100)}%`)}></div></div>
           <div class="val">${Math.max(1, Math.round(m.share * 100))}%</div>
         </div>`).join('')}</div>`,
       deco.burst('width:560px;right:-160px;top:180px;--sp:40s', 'var(--tomato)') +
@@ -533,18 +543,18 @@ function buildSlides(W) {
       <div ${A('fade', 100, 'label ac')}>Claude's toolbox</div>
       <div ${A('up', 200, 'h1 mt1')}>Claude did <span class="hl" style="--hb:var(--tomato);--hf:var(--ink)">${short(S.toolCalls)}</span> things for you</div>
       <div class="list mt3">${tools.map(([name, n], i) => `
-        <div ${A('left', 550 + i * 150, `item ${i === 0 ? 'first' : ''}`)}>
+        <div ${A('left', 625 + i * 250, `item ${i === 0 ? 'first' : ''}`)}>
           <div class="n" style="${i === 0 ? 'color:var(--tomato)' : ''}">${i + 1}</div>
-          <div style="min-width:0"><div class="name">${esc(TOOL_NAMES[name] || name)}</div><div ${A('grow', 750 + i * 150, 'bar', `width:${Math.max(3, (n / max) * 100)}%;${i === 0 ? 'background:var(--tomato)' : ''}`)}></div></div>
+          <div style="min-width:0"><div class="name">${esc(TOOL_NAMES[name] || name)}</div><div ${A('grow', 825 + i * 250, 'bar', `width:${Math.max(3, (n / max) * 100)}%;${i === 0 ? 'background:var(--tomato)' : ''}`)}></div></div>
           <div class="val">${short(n)}</div>
         </div>`).join('')}</div>
       <div class="grid2 mt3">
-        ${cmd ? `<div ${A('up', 1500, 'tile')}><div class="tl" style="margin:0 0 10px">Favourite command</div><div class="tn ac" style="font-family:var(--mono);font-size:58px;font-stretch:100%">${esc(cmd[0])}</div><div class="tl">${nf(cmd[1])} times</div></div>` : ''}
-        ${conn ? `<div ${A('up', 1650, 'tile')}><div class="tl" style="margin:0 0 10px">Top connector</div><div class="tn ac" style="font-size:50px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(conn[0])}</div><div class="tl">${nf(conn[1])} calls</div></div>` :
-          S.subagents ? `<div ${A('up', 1650, 'tile')}><div class="tn ac">${nf(S.subagents)}</div><div class="tl">subagents hired</div></div>` : ''}
+        ${cmd ? `<div ${A('up', 2125, 'tile')}><div class="tl" style="margin:0 0 10px">Favourite command</div><div class="tn ac" style="font-family:var(--mono);font-size:58px;font-stretch:100%">${esc(cmd[0])}</div><div class="tl">${nf(cmd[1])} times</div></div>` : ''}
+        ${conn ? `<div ${A('up', 2375, 'tile')}><div class="tl" style="margin:0 0 10px">Top connector</div><div class="tn ac" style="font-size:50px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(conn[0])}</div><div class="tl">${nf(conn[1])} calls</div></div>` :
+          S.subagents ? `<div ${A('up', 2375, 'tile')}><div class="tn ac">${nf(S.subagents)}</div><div class="tl">subagents hired</div></div>` : ''}
       </div>`,
       (cmds ? deco.ticker(1660, cmds, { rot: 4, bg: 'var(--tomato)', fg: 'var(--ink)', speed: 30 }) : '') +
-      deco.rays('width:900px;height:900px;right:-520px;top:-300px;--sp:70s', 'rgba(255,90,54,.12)'), { dur: 8000 });
+      deco.rays('width:900px;height:900px;right:-520px;top:-300px;--sp:70s', 'rgba(255,90,54,.12)'));
   }
 
   // 11. code
@@ -556,9 +566,9 @@ function buildSlides(W) {
       <div ${A('up', 550, 'unit', 'font-size:96px')}>lines of code</div>
       <div ${A('up', 800, 'body mt2')}>across ${nf(S.filesEdited)} files.${F.apollos >= 0.3 ? ` About <span class="hl" style="--hb:var(--acid);--hf:var(--forest)">${smart(F.apollos)}× the Apollo 11</span> guidance software.` : ''}</div>
       <div class="list mt3">${langs.map(([name, n], i) => `
-        <div ${A('left', 1100 + i * 140, `item ${i === 0 ? 'first' : ''}`)}>
+        <div ${A('left', 2125 + i * 125, `item ${i === 0 ? 'first' : ''}`)}>
           <div class="n" style="${i === 0 ? 'color:var(--acid)' : ''}">${i + 1}</div>
-          <div><div class="name">${esc(name)}</div><div ${A('grow', 1300 + i * 140, 'bar', `width:${Math.max(3, (n / lmax) * 100)}%;${i === 0 ? 'background:var(--acid)' : ''}`)}></div></div>
+          <div><div class="name">${esc(name)}</div><div ${A('grow', 2325 + i * 125, 'bar', `width:${Math.max(3, (n / lmax) * 100)}%;${i === 0 ? 'background:var(--acid)' : ''}`)}></div></div>
           <div class="val">${nf(n)}<div class="sub" style="text-align:right">edits</div></div>
         </div>`).join('')}</div>`,
       deco.check('right:-120px;top:120px;width:520px;height:520px;border-radius:50%;opacity:.5', 'rgba(198,255,61,.5)', 64) +
@@ -573,7 +583,7 @@ function buildSlides(W) {
       <div ${A('up', 200, 'h1 mt1')}>${nf(S.projectCount)} projects.</div>
       <div ${A('up', 350, 'unit', 'font-size:84px')}>These got the most love.</div>
       <div class="list mt4">${projs.map((p, i) => `
-        <div ${A('left', 600 + i * 150, `item ${i === 0 ? 'first' : ''}`)}>
+        <div ${A('left', 625 + i * 250, `item ${i === 0 ? 'first' : ''}`)}>
           <div class="n" style="${i === 0 ? 'color:var(--tomato)' : ''}">${i + 1}</div>
           <div style="min-width:0"><div class="name">${esc(p.name)}</div><div class="sub">${nf(p.sessions)} session${p.sessions === 1 ? '' : 's'} · ${short(p.tokens)} tokens</div></div>
           <div class="val">${nf(p.prompts)}<div class="sub" style="text-align:right">prompts</div></div>
@@ -593,11 +603,11 @@ function buildSlides(W) {
       <div ${A('slam', 350, 'num-xl', 'color:var(--lilac);font-size:330px;--du:1000ms')}>${ph}<span class="unit" style="font-size:120px">${pm}</span></div>
       <div ${A('pop', 600, '', '--du:1200ms')}>${clock(S.hours, peak)}</div>
     </div>
-    <div class="week mt3">${S.weekdays.map((v, i) => `<div><span ${A('growY', 1000 + i * 80, i === topDay ? 'top' : '', `height:${weekH(v, S.weekdays)}%;${i === topDay ? 'background:var(--acid)' : ''}`)}></span><b>${WEEK[i]}</b></div>`).join('')}</div>
+    <div class="week mt3">${S.weekdays.map((v, i) => `<div><span ${A('growY', 875 + i * 125, i === topDay ? 'top' : '', `height:${weekH(v, S.weekdays)}%;${i === topDay ? 'background:var(--acid)' : ''}`)}></span><b>${WEEK[i]}</b></div>`).join('')}</div>
     <div class="grid2 mt3">
-      <div ${A('up', 1600, 'tile')}><div class="tn" style="color:var(--acid)">${WEEK_FULL[topDay]}s</div><div class="tl">your favourite day</div></div>
-      ${S.latestNight ? `<div ${A('up', 1750, 'tile')}><div class="tn" style="color:var(--acid)">${timeOf(S.latestNight.at)}</div><div class="tl">latest night, ${day(S.latestNight.at)}</div></div>` : ''}
-      ${S.busiestDay ? `<div ${A('up', 1900, 'tile', 'grid-column:span 2')}><div class="tn" style="color:var(--acid)">${day(S.busiestDay.date)} · ${nf(S.busiestDay.prompts)} prompts</div><div class="tl">your busiest day of the year</div></div>` : ''}
+      <div ${A('up', 2125, 'tile')}><div class="tn" style="color:var(--acid)">${WEEK_FULL[topDay]}s</div><div class="tl">your favourite day</div></div>
+      ${S.latestNight ? `<div ${A('up', 2375, 'tile')}><div class="tn" style="color:var(--acid)">${timeOf(S.latestNight.at)}</div><div class="tl">latest night, ${day(S.latestNight.at)}</div></div>` : ''}
+      ${S.busiestDay ? `<div ${A('up', 2625, 'tile', 'grid-column:span 2')}><div class="tn" style="color:var(--acid)">${day(S.busiestDay.date)} · ${nf(S.busiestDay.prompts)} prompts</div><div class="tl">your busiest day of the year</div></div>` : ''}
     </div>`,
     deco.aura('width:900px;height:900px;left:-420px;top:-300px;--sp:13s', 'rgba(123,92,255,.7)', 'rgba(255,79,163,.25)') +
     deco.dots('width:220px;right:60px;bottom:120px;--sp:8s', 'rgba(201,184,255,.35)'));
@@ -609,14 +619,14 @@ function buildSlides(W) {
     <div ${A('zoom', 250, 'serif fit', 'font-size:300px;line-height:.95;white-space:nowrap;display:inline-block;--du:1200ms')}>“${esc(w0 ? w0[0] : '…')}”</div>
     <div ${A('up', 700, 'body mt1')}>said <b>${w0 ? nf(w0[1]) : 0} times</b>. Runners-up: ${S.topWords.slice(1, 4).map((w) => `<b>${esc(w[0])}</b>`).join(', ')}.</div>
     <div class="grid2 mt3">
-      <div ${A('pop', 1000, 'tile')}><div class="tn">${nf(S.fun.also)}</div><div class="tl">times you said “also”. There's always one more thing.</div></div>
-      <div ${A('pop', 1150, 'tile')}><div class="tn">${nf(S.questions)}</div><div class="tl">questions asked</div></div>
-      <div ${A('pop', 1300, 'tile')}><div class="tn">${nf(S.fun.wait)}</div><div class="tl">“wait” and “actually” changes of mind</div></div>
-      <div ${A('pop', 1450, 'tile')}><div class="tn">${nf(S.fun.swears)}</div><div class="tl">${S.fun.swears ? 'times you swore at Claude' : 'swear words. A saint.'}</div></div>
-      ${fav ? `<div ${A('pop', 1600, 'tile', 'grid-column:span 2')}><div class="tl" style="margin:0 0 8px">Your most-sent message</div><div class="tn" style="font-size:60px">“${esc(fav[0])}” <span style="font-size:38px;opacity:.6">×${nf(fav[1])}</span></div></div>` : ''}
+      <div ${A('pop', 1125, 'tile')}><div class="tn">${nf(S.fun.also)}</div><div class="tl">times you said “also”. There's always one more thing.</div></div>
+      <div ${A('pop', 1250, 'tile')}><div class="tn">${nf(S.questions)}</div><div class="tl">questions asked</div></div>
+      <div ${A('pop', 1375, 'tile')}><div class="tn">${nf(S.fun.wait)}</div><div class="tl">“wait” and “actually” changes of mind</div></div>
+      <div ${A('pop', 1500, 'tile')}><div class="tn">${nf(S.fun.swears)}</div><div class="tl">${S.fun.swears ? 'times you swore at Claude' : 'swear words. A saint.'}</div></div>
+      ${fav ? `<div ${A('pop', 1625, 'tile', 'grid-column:span 2')}><div class="tl" style="margin:0 0 8px">Your most-sent message</div><div class="tn" style="font-size:60px">“${esc(fav[0])}” <span style="font-size:38px;opacity:.6">×${nf(fav[1])}</span></div></div>` : ''}
     </div>`,
     deco.rays('width:1200px;height:1200px;left:-600px;top:-600px;--sp:80s', 'rgba(255,255,255,.14)') +
-    deco.star('width:220px;right:40px;top:200px;--sp:22s', 'var(--ink)', 8, 40), { dur: 8000 });
+    deco.star('width:220px;right:40px;top:200px;--sp:22s', 'var(--ink)', 8, 40));
 
   // 14b. the fine print: a wall of stickers with small, silly counts
   const says = S.claudeSays || {};
@@ -639,23 +649,23 @@ function buildSlides(W) {
     <div ${A('fade', 100, 'label')}>The fine print</div>
     <div ${A('up', 200, 'h1 mt1')}>Numbers you didn't ask for.</div>
     <div class="stickers mt3">${facts.map((f, i) => `
-      <div ${A('tilt', 500 + i * 160, 'sticker', `--rot:${ROT[i]}deg;--sb:${STICK[i][0]};--sf:${STICK[i][1]};--du:800ms`)}>
-        <div class="sn">${num(f.v, 0, 600 + i * 160)}</div><div class="sl">${esc(f.l)}</div><div class="sq">${esc(f.q)}</div>
+      <div ${A('tilt', 375 + i * 125, 'sticker', `--rot:${ROT[i]}deg;--sb:${STICK[i][0]};--sf:${STICK[i][1]};--du:800ms`)}>
+        <div class="sn">${num(f.v, 0, 475 + i * 125, 2000 + i * 250)}</div><div class="sl">${esc(f.l)}</div><div class="sq">${esc(f.q)}</div>
       </div>`).join('')}</div>`,
     deco.stripes('inset:0;opacity:.12', 'var(--ink)') +
-    deco.star('width:190px;right:50px;top:170px;--sp:20s', 'var(--tomato)', 8, 40), { dur: 8000 });
+    deco.star('width:190px;right:50px;top:170px;--sp:20s', 'var(--tomato)', 8, 40));
 
   // 15. persona
   add('persona', 't-ink', `
     <div ${A('fade', 100, 'label', 'color:var(--acid)')}>Your Claude personality</div>
     <div ${A('pop', 250, '', '--du:1300ms;align-self:center')}>${badge(P.title, yr)}</div>
-    <div ${A('up', 950, 'h1 mt3')}>${esc(P.title)}</div>
+    <div ${A('up', 875, 'h1 mt3')}>${esc(P.title)}</div>
     <div ${A('up', 1200, 'small mt2', 'max-width:900px;opacity:.92')}>${esc(P.timeLine)} ${esc(P.roleLine)}</div>
-    <div class="pill-row mt3">${P.traits.map((tr, i) => `<div ${A('pop', 1500 + i * 150, 'pill', i === 0 ? 'background:var(--acid)' : i === 1 ? 'background:var(--pink)' : '')}>${esc(tr)}</div>`).join('')}</div>`,
+    <div class="pill-row mt3">${P.traits.map((tr, i) => `<div ${A('pop', 1875 + i * 250, 'pill', i === 0 ? 'background:var(--acid)' : i === 1 ? 'background:var(--pink)' : '')}>${esc(tr)}</div>`).join('')}</div>`,
     deco.aura('width:1000px;height:1000px;left:-360px;top:-300px;--sp:14s', 'rgba(255,90,54,.75)', 'rgba(255,210,63,.3)') +
     deco.aura('width:900px;height:900px;right:-420px;bottom:-200px;--sp:11s', 'rgba(123,92,255,.7)', 'rgba(139,211,255,.3)') +
     deco.tube('width:900px;height:900px;left:-200px;bottom:-200px', 'M40,960 C200,700 80,520 320,460 S700,640 760,380', '#FF4FA3', '#FFD23F', 40, 700) +
-    deco.ticker(1690, P.title, { rot: -4, bg: 'var(--cream)', fg: 'var(--ink)', speed: 26 }), { dur: 7500 });
+    deco.ticker(1690, P.title, { rot: -4, bg: 'var(--cream)', fg: 'var(--ink)', speed: 26 }));
 
   // 16. share card
   const topTools = S.tools.slice(0, 5).map((x) => TOOL_NAMES[x[0]] || x[0]);
@@ -683,7 +693,8 @@ function buildSlides(W) {
       <div class="cf"><span><i class="dot"></i>CLAUDE WRAPPED</span><span>${esc(M.repo || 'claude-wrapped')}</span></div>
     </div>`,
     deco.aura('width:900px;height:900px;left:-400px;top:-300px;--sp:14s', 'rgba(255,79,163,.6)', 'rgba(255,90,54,.25)') +
-    deco.aura('width:800px;height:800px;right:-380px;bottom:-260px;--sp:12s', 'rgba(198,255,61,.5)', 'rgba(139,211,255,.2)'), { dur: 10000 });
+    deco.aura('width:800px;height:800px;right:-380px;bottom:-260px;--sp:12s', 'rgba(198,255,61,.5)', 'rgba(139,211,255,.2)') +
+    '<div class="flash"></div>');
 
   const pick = CUT === 'reel' ? out.filter((s) => REEL.includes(s.id)) : out;
   if (CUT === 'reel') pick.forEach((s) => { s.dur = reelDur(s.id); });
@@ -803,10 +814,12 @@ function render() {
 
 const BG = { 't-plum': '#2A0A5E', 't-ink': '#121212', 't-tomato': '#FF5A36', 't-acid': '#C6FF3D', 't-violet': '#7B5CFF', 't-cobalt': '#1F3DFF', 't-pink': '#FF4FA3', 't-cream': '#F6F1E7', 't-sun': '#FFD23F', 't-forest': '#0B3D2A', 't-lilac': '#C9B8FF', 't-sky': '#8BD3FF', 't-water': '#0a3470' };
 
-function go(i, localT = 0) {
+function go(i, localT = 0, auto = false) {
   if (!slides.length) return;
   idx = Math.max(0, Math.min(slides.length - 1, i));
   t = localT;
+  const again = slidesEl.querySelector('.slide.active');
+  if (again && +again.dataset.i === idx && MODE === 'live') { again.classList.remove('active'); void again.offsetWidth; } // replay its animations
   slidesEl.querySelectorAll('.slide').forEach((el, j) => el.classList.toggle('active', j === idx));
   const active = slidesEl.querySelector('.slide.active');
   fitText(active);
@@ -817,19 +830,22 @@ function go(i, localT = 0) {
   $('#backdrop').style.background = `radial-gradient(circle at 50% 50%, ${BG[slides[idx].theme]}, transparent 70%)`;
   updateBars();
   updateNums(MODE === 'export' ? 1e9 : t);
+  Sound.sync(!auto);
 }
 
 function updateBars() {
   barsEl.querySelectorAll('b').forEach((b, j) => { b.style.width = j < idx ? '100%' : j > idx ? '0%' : `${Math.min(100, (t / slides[idx].dur) * 100)}%`; });
 }
 
-const easeOut = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+// fast, then easing in (src/sfx.js times its ticks to the same curve). The last step waits for the beat.
+const countCurve = (x) => (x >= 1 ? 1 : x <= 0 ? 0 : 1 - Math.pow(1 - x, 3));
 function updateNums(localT) {
   const el = slidesEl.querySelector('.slide.active');
   if (!el) return;
   el.querySelectorAll('.num').forEach((n) => {
-    const p = easeOut(Math.max(0, (localT - +n.dataset.d - 100) / 1800));
-    n.textContent = nf(+n.dataset.v * p, +n.dataset.dec);
+    const v = +n.dataset.v, dec = +n.dataset.dec, unit = Math.pow(10, -dec), start = +n.dataset.d + 100;
+    const p = countCurve((localT - start) / (+n.dataset.land - start));
+    n.textContent = nf(p >= 1 ? v : Math.max(0, Math.min(v * p, v - unit)), dec);
   });
 }
 
@@ -837,9 +853,11 @@ function tick(now) {
   const dt = last ? Math.min(100, now - last) : 0;
   last = now;
   if (playing && !held && slides.length) {
-    t += dt;
+    const heard = Sound.clock(); // stay with the music: ease off if the slide is ahead, catch up if the browser stuttered
+    t += heard && t - heard > 40 ? dt / 2 : dt;
+    if (heard - t > 30) t = heard;
     if (t >= slides[idx].dur) {
-      if (idx < slides.length - 1) go(idx + 1);
+      if (idx < slides.length - 1) go(idx + 1, t - slides[idx].dur, true);
       else { t = slides[idx].dur; if (MODE === 'live') playing = false; setPauseLabel(); }
     }
     updateBars();
@@ -850,63 +868,158 @@ function tick(now) {
 function setPauseLabel() { $('#btnPause').textContent = playing ? 'Pause' : 'Play'; }
 function setPlaying(v) { playing = v; setPauseLabel(); if (playing) Sound.resume(); else Sound.pause(); }
 
-// ---------- soundtrack ----------
-// An original track synthesised in the page (see src/music.js). Browsers only allow sound after a tap or key press,
-// so it starts on the first one. It renders in a worker so the slides stay smooth.
+// ---------- soundtrack and sound effects ----------
+// Both are synthesised in the page (src/music.js and src/sfx.js), in a worker so the slides stay smooth. Browsers only
+// allow sound after a tap or key press, so it starts on the first one. Every slide has its own section of the song:
+// tapping jumps the music to that slide's bar, and the effects play against the same clock.
+const CUE_KINDS = [['.a.h0, .a.num-xl', 'title'], ['.a.chip', 'chip'], ['.a.tile', 'tile'], ['.a.item', 'row'], ['.a.sticker', 'sticker'], ['.a.pill', 'pill'], ['.books .a', 'book'], ['.week .a', 'day']];
+// what happens when on one slide, in seconds: the numbers that count up and the things that arrive
+function cueOf(el, id) {
+  const nums = [...el.querySelectorAll('.num')].filter((n) => +n.dataset.v > 0).map((n) => ({ start: (+n.dataset.d + 100) / 1000, land: +n.dataset.land / 1000, steps: Math.round(+n.dataset.v * Math.pow(10, +n.dataset.dec)) }));
+  const items = CUE_KINDS.flatMap(([sel, kind]) => [...el.querySelectorAll(sel)].map((n) => ({ kind, at: (parseFloat(n.style.getPropertyValue('--d')) || 0) / 1000 })));
+  return { id, nums, items };
+}
+const allCues = () => [...slidesEl.querySelectorAll('.slide')].map((el, i) => cueOf(el, slides[i].id));
+
 const Sound = (() => {
-  const engine = window.WrappedMusic, btn = $('#btnSound');
-  const off = { gesture() {}, pause() {}, resume() {}, toggle() {} };
-  if (!engine || MODE !== 'live' || !(window.AudioContext || window.webkitAudioContext)) { btn.style.display = 'none'; return off; }
+  const music = window.WrappedMusic, sfx = window.WrappedSfx, btn = $('#btnSound');
+  const off = { init() {}, gesture() {}, sync() {}, pause() {}, resume() {}, toggle() {}, isPaused: () => true, clock: () => 0 };
+  if (!music || !sfx || MODE !== 'live' || !(window.AudioContext || window.webkitAudioContext)) { btn.style.display = 'none'; return off; }
+  const LEVEL = 0.9, MUSIC = 0.68, OPEN = 18000;
   let want = true;
   try { want = localStorage.getItem('cw-sound') !== 'off'; } catch (e) {}
-  let ctx = null, gain = null, started = false, paused = false, ready = null;
+  let ctx = null, master = null, rendering = false, paused = false;
+  let track = null, tapFx = null, voice = null, fxVoice = null;
+  let cues = [], starts = [], total = 0;
+  const fx = [];
   const label = () => { btn.textContent = want ? 'Sound on' : 'Sound off'; };
   label();
-  const prepare = () => ready || (ready = new Promise((resolve) => {
-    const opts = engine.scoreOptions(REEL.map(reelDur), 44100);
-    const fallback = () => engine.renderAsync(opts).then(resolve, () => resolve(null));
+
+  // render every slide's effects first (they're quick), then the song
+  function prepare() {
+    if (rendering || !slides.length) return;
+    rendering = true;
+    cues = allCues();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) cues.forEach((c) => { c.items = []; });
+    starts = []; total = 0;
+    slides.forEach((s) => { starts.push(total); total += s.dur / 1000; });
+    const opts = music.scoreOptions(slides.map((s) => s.dur), 44100, { ids: slides.map((s) => s.id) });
+    const tap = { id: 'tap', nums: [], items: [] };
+    const got = (m) => {
+      if (m.i === 'music') track = m; else if (m.i === 'tap') tapFx = m; else fx[m.i] = m;
+      if (m.i === idx || m.i === 'music') sync();
+    };
+    const fallback = async () => {
+      const rest = () => new Promise((r) => setTimeout(r, 0));
+      try {
+        for (let i = 0; i < cues.length; i++) { if (!fx[i]) got({ i, ...sfx.slideFx(cues[i]) }); await rest(); }
+        got({ i: 'tap', ...sfx.slideFx(tap) });
+        if (!track) got({ i: 'music', ...(await music.renderAsync(opts)) });
+      } catch (e) {}
+    };
     try {
-      const code = $('#musicEngine').textContent + '\nonmessage = function (e) { var r = WrappedMusic.render(e.data); postMessage(r, [r.left.buffer, r.right.buffer]); };';
+      const code = $('#musicEngine').textContent + '\n' + $('#sfxEngine').textContent + `
+        onmessage = function (e) {
+          var send = function (i, r) { postMessage({ i: i, left: r.left, right: r.right }, [r.left.buffer, r.right.buffer]); };
+          e.data.cues.forEach(function (c, i) { send(i, WrappedSfx.slideFx(c)); });
+          send('tap', WrappedSfx.slideFx(e.data.tap));
+          send('music', WrappedMusic.render(e.data.opts));
+        };`;
       const w = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
-      w.onmessage = (e) => { resolve(e.data); w.terminate(); };
+      w.onmessage = (e) => { got(e.data); if (e.data.i === 'music') w.terminate(); };
       w.onerror = (e) => { if (e.preventDefault) e.preventDefault(); w.terminate(); fallback(); };
-      w.postMessage(opts);
+      w.postMessage({ cues, tap, opts });
     } catch (e) { fallback(); }
-  }));
-  if (want) prepare();
-  const fadeTo = (v, secs = 0.35) => {
-    if (!ctx) return;
-    const g = gain.gain, now = ctx.currentTime;
-    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(v, now + secs);
+  }
+
+  const buffer = (r) => {
+    if (!r.buf) { r.buf = ctx.createBuffer(2, r.left.length, 44100); r.buf.copyToChannel(r.left, 0); r.buf.copyToChannel(r.right, 1); r.left = r.right = null; }
+    return r.buf;
   };
-  const audible = () => want && !paused;
-  const start = () => {
-    if (!ctx) {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
-      gain = ctx.createGain(); gain.gain.value = 0; gain.connect(ctx.destination);
+  const play = (r, offset, dest, fadeIn) => {
+    const src = ctx.createBufferSource(), env = ctx.createGain(), now = ctx.currentTime;
+    src.buffer = buffer(r);
+    env.gain.setValueAtTime(0, now); env.gain.linearRampToValueAtTime(1, now + fadeIn);
+    src.connect(env); env.connect(dest);
+    src.start(now, offset);
+    return { src, env, at: now, offset };
+  };
+  const stop = (v, secs) => {
+    if (!v) return;
+    const now = ctx.currentTime, g = v.env.gain;
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + secs);
+    try { v.src.stop(now + secs + 0.02); } catch (e) {}
+  };
+  const live = () => ctx && ctx.state === 'running' && want && !paused;
+
+  // make the music dip and go muffled while this slide's number climbs, then open up as it lands
+  function shape(v, cue, local) {
+    const d = sfx.dip(cue);
+    if (!d || local > d.until - 0.1) return;
+    const n = 96, now = ctx.currentTime, gain = new Float32Array(n), cut = new Float32Array(n), secs = d.until + 0.05 - local;
+    for (let i = 0; i < n; i++) {
+      const at = local + (secs * i) / (n - 1), x = i === n - 1 ? 0 : Math.min(1, (at - local) / 0.12) * (1 - Math.pow(Math.min(1, at / d.until), 3));
+      gain[i] = MUSIC * (1 - (1 - d.gain) * x); cut[i] = OPEN * Math.pow(d.cutoff / OPEN, x);
     }
-    if (ctx.state === 'suspended') ctx.resume();
-    if (started) return;
-    started = true;
-    prepare().then((r) => {
-      if (!r) return;
-      const buf = ctx.createBuffer(2, r.left.length, r.sampleRate);
-      buf.copyToChannel(r.left, 0); buf.copyToChannel(r.right, 1);
-      const src = ctx.createBufferSource();
-      src.buffer = buf; src.loop = true; src.loopStart = r.loopStart; src.loopEnd = r.loopEnd;
-      src.connect(gain); src.start();
-      if (audible()) fadeTo(0.85, 0.6);
-    });
-  };
+    v.dip.gain.setValueCurveAtTime(gain, now, secs);
+    v.filter.frequency.setValueCurveAtTime(cut, now, secs);
+  }
+
+  // line the sound up with the slide on screen. manual: they tapped, rather than the story moving on by itself
+  function sync(manual) {
+    if (!live()) return;
+    const last = idx === slides.length - 1, local = last ? (t / 1000) % (slides[idx].dur / 1000) : t / 1000, now = ctx.currentTime;
+    if (track) {
+      const target = starts[idx] + local;
+      let pos = voice ? voice.offset + (now - voice.at) : -1;
+      if (voice && pos >= total) pos = starts[slides.length - 1] + ((pos - total) % (total - starts[slides.length - 1]));
+      if (!voice || Math.abs(pos - target) > 0.06) {
+        const first = !voice;
+        stop(voice, 0.09);
+        const dip = ctx.createGain(), filter = ctx.createBiquadFilter();
+        dip.gain.value = MUSIC; filter.type = 'lowpass'; filter.frequency.value = OPEN; filter.Q.value = -3;
+        filter.connect(dip); dip.connect(master);
+        voice = play(track, target, filter, first ? 0.5 : 0.03);
+        Object.assign(voice, { dip, filter, slide: -1 });
+        voice.src.loop = true; voice.src.loopStart = starts[slides.length - 1]; voice.src.loopEnd = total;
+      }
+      if (voice.slide !== idx) { shape(voice, cues[idx], local); voice.slide = idx; }
+    }
+    if (!fxVoice || fxVoice.slide !== idx || manual) {
+      stop(fxVoice, 0.07); fxVoice = null;
+      if (fx[idx]) {
+        if (t / 1000 < buffer(fx[idx]).duration - 0.05) fxVoice = play(fx[idx], t / 1000, master, t > 60 ? 0.03 : 0.001);
+        fxVoice = Object.assign(fxVoice || { src: { stop() {} }, env: ctx.createGain() }, { slide: idx });
+      }
+    }
+    if (manual && tapFx) play(tapFx, 0, master, 0.001);
+  }
+  const silence = (secs) => { if (ctx) { stop(voice, secs); stop(fxVoice, secs); } voice = fxVoice = null; };
+
   return {
-    gesture() { if (want && !started) start(); },
-    pause() { paused = true; fadeTo(0); },
-    resume() { paused = false; if (audible() && started) fadeTo(0.85); },
+    init() { if (want) prepare(); },
+    gesture() {
+      if (!want) return;
+      prepare();
+      if (!ctx) {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        master = ctx.createGain(); master.gain.value = LEVEL; master.connect(ctx.destination);
+        ctx.onstatechange = () => { if (ctx.state === 'running') sync(); };
+      }
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    },
+    sync,
+    pause() { paused = true; silence(0.15); },
+    isPaused: () => paused,
+    // how far into this slide the music is, in ms
+    clock: () => (live() && voice && voice.slide === idx && idx < slides.length - 1 ? (voice.offset + ctx.currentTime - voice.at - starts[idx]) * 1000 : 0),
+    resume() { if (paused) { paused = false; sync(); } },
     toggle() {
       want = !want; label();
       try { localStorage.setItem('cw-sound', want ? 'on' : 'off'); } catch (e) {}
-      if (want) { start(); if (audible()) fadeTo(0.85); } else fadeTo(0);
+      if (want) { this.gesture(); sync(); } else silence(0.15);
     },
+    state: () => ({ ctx: ctx && ctx.state, track: !!track, fx: fx.filter(Boolean).length, slide: idx, voice: voice && +(voice.offset + ctx.currentTime - voice.at).toFixed(3), want: starts[idx] + t / 1000, fxSlide: fxVoice && fxVoice.slide }),
   };
 })();
 
@@ -967,14 +1080,25 @@ window.__seek = (sec) => {
 };
 window.__duration = () => slides.reduce((a, s) => a + s.dur, 0) / 1000;
 window.__durs = () => slides.map((s) => s.dur);
+window.__cues = allCues;
+window.__sound = () => Sound.state && Sound.state();
 window.__count = () => slides.length;
 window.__go = (i) => go(i);
 window.__palette = (p) => { go(slides.length - 1); setPalette(p); };
 
-$('#tapNext').addEventListener('click', () => { go(idx < slides.length - 1 ? idx + 1 : 0); setPlaying(true); });
-$('#tapPrev').addEventListener('click', () => { go(t > 1200 ? idx : idx - 1); setPlaying(true); });
-story.addEventListener('pointerdown', () => { held = true; });
-addEventListener('pointerup', () => { held = false; });
+$('#tapNext').addEventListener('click', () => { if (wasHold) return; go(idx < slides.length - 1 ? idx + 1 : 0); setPlaying(true); });
+$('#tapPrev').addEventListener('click', () => { if (wasHold) return; go(t > 1200 ? idx : idx - 1); setPlaying(true); });
+// hold to pause, let go to carry on. A quick tap changes slide instead.
+let holdTimer = 0, wasHold = false;
+const release = () => { held = false; clearTimeout(holdTimer); if (playing) Sound.resume(); };
+story.addEventListener('pointerdown', () => { held = true; wasHold = false; clearTimeout(holdTimer); holdTimer = setTimeout(() => { wasHold = true; if (playing) Sound.pause(); }, 250); });
+addEventListener('pointerup', release);
+addEventListener('pointercancel', release);
+// the story stops when its tab is in the background, so the sound does too
+let away = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !Sound.isPaused()) { away = true; Sound.pause(); } else if (!document.hidden && away) { away = false; Sound.resume(); }
+});
 addEventListener('pointerdown', () => Sound.gesture(), true);
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -996,7 +1120,8 @@ addEventListener('resize', fitStage);
 
 fitStage();
 render();
-go(parseInt(location.hash.slice(1), 10) || 0);
+Sound.init();
+go(parseInt(location.hash.slice(1), 10) || 0, 0, true);
 (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
   const active = slidesEl.querySelector('.slide.active');
   if (active) fitText(active);

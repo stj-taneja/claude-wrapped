@@ -24,7 +24,7 @@ const HELP = `
   --png                Also save every slide as a 1080x1920 PNG (needs Chrome)
   --video              Also render an Instagram-ready MP4 (needs Chrome and ffmpeg)
   --cut <full|reel>    Which slides go in the video (default: reel, about 50 seconds)
-  --music <file>       Use your own song in the video (mp3/m4a/wav) instead of the built-in track
+  --music <file>       Use your own song in the video (mp3/m4a/wav) instead of the built-in music and effects
   --no-music           Make the video silent
   --demo               Use made-up sample data instead of yours
   --no-open            Don't open the result in your browser

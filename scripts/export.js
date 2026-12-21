@@ -138,11 +138,12 @@ async function exportSlides({ htmlPath, outDir, png = true, video = false, cut =
       const duration = await page.evaluate('window.__duration()');
       const frames = Math.ceil(duration * fps);
       const mp4 = path.join(outDir, `claude-wrapped-${cut}.mp4`);
-      // the built-in soundtrack, scored to this video's slide changes, unless they brought a song or asked for silence
+      // the built-in soundtrack and sound effects, scored to this video's slides, unless they brought a song or asked for silence
       if (music === null || music === undefined || music === true) {
-        const { scoreFor, toWav } = require('../src/music');
+        const { toWav } = require('../src/music');
+        const { scoreVideo } = require('../src/sfx');
         tmpWav = path.join(os.tmpdir(), `claude-wrapped-track-${process.pid}.wav`);
-        fs.writeFileSync(tmpWav, toWav(scoreFor(await page.evaluate('window.__durs()'), 44100)));
+        fs.writeFileSync(tmpWav, toWav(scoreVideo(await page.evaluate('window.__cues()'), await page.evaluate('window.__durs()'), { story: cut !== 'reel' })));
         music = tmpWav;
       }
       const args = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-'];

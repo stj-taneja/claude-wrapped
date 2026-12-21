@@ -40,8 +40,31 @@ function plan(nBars) {
     else if (b >= brk) { sec = 'break'; chord = b === brk ? 'D' : 'A'; }
     else { sec = b < 6 ? 'groove' : 'full'; chord = cyc[(b - 2) % 4]; }
     const alt = sec === 'full' && Math.floor((b - 6) / 8) % 2 === 1;
-    bars.push({ sec, chord, alt, drums: sec === 'groove' || sec === 'full' || sec === 'drop' });
+    bars.push({ sec, chord, alt, drums: DRUMS.has(sec), crash: sec === 'full' && (b - 6) % 8 === 0 });
   }
+  return bars;
+}
+
+// The story's song form: every slide gets its own section, so the music changes with what's on screen
+// and the page can jump to the right bar when you tap. "+" is the busier version of a section.
+const DRUMS = new Set(['groove', 'full', 'drop']);
+const SECTION = {
+  intro: 'intro', sessions: 'groove', time: 'groove', prompts: 'full', tokens: 'full+', words: 'full', water: 'break', receipt: 'groove',
+  model: 'full+', tools: 'full', code: 'full+', projects: 'groove', when: 'groove', vocab: 'full', little: 'break', persona: 'drop', summary: 'full',
+};
+function storyForm(ids, durationsMs, ending = false) {
+  const cyc = ['Fsm', 'D', 'A', 'E'], bars = [];
+  ids.forEach((id, i) => {
+    const n = Math.max(1, Math.round(durationsMs[i] / 1000 / BAR)), want = SECTION[id] || 'groove';
+    for (let k = 0; k < n; k++) {
+      let sec = want.replace('+', ''), chord = cyc[k % 4];
+      if (sec === 'intro') chord = k === n - 1 ? 'E' : k % 2 ? 'D' : 'A';
+      else if (id === 'little') { if (k === n - 1) { sec = 'build'; chord = 'E'; } else chord = k % 2 ? 'A' : 'D'; }
+      else if (ending && i === ids.length - 1 && k === n - 1) { sec = 'outro'; chord = 'A'; }
+      const prev = bars[bars.length - 1];
+      bars.push({ sec, chord, alt: want.endsWith('+'), drums: DRUMS.has(sec), crash: sec === 'full' && !!prev && prev.sec !== 'full' });
+    }
+  });
   return bars;
 }
 
@@ -79,9 +102,11 @@ const blep = (t, dt) => {
 
 // Render the track. seconds: output length. offset: how far into the music the output starts
 // (the Reel uses 0.4 so the first drop lands on the first slide change). cuts: slide changes, in output seconds.
-function* renderSteps({ seconds, sampleRate = 44100, offset = 0, cuts = [], seed = 7 } = {}) {
+// form: the bars to play (see storyForm); without one, plan() fits a song to the length. loop: [from, to] in seconds.
+function* renderSteps({ seconds, sampleRate = 44100, offset = 0, cuts = [], seed = 7, form = null, loop = null } = {}) {
   const sr = sampleRate, N = Math.ceil(seconds * sr), o = Math.round(offset * sr);
-  const bars = plan(Math.ceil((seconds + offset) / BAR));
+  const bars = form || plan(Math.ceil((seconds + offset) / BAR));
+  const introBars = Math.max(1, bars.findIndex((B) => B.sec !== 'intro'));
   const barAt = (tm) => bars[Math.max(0, Math.min(bars.length - 1, Math.floor(tm / BAR)))];
   const L = new Float32Array(N), R = new Float32Array(N), verb = new Float32Array(N), dly = new Float32Array(N);
   const rnd = rng(seed);
@@ -195,7 +220,7 @@ function* renderSteps({ seconds, sampleRate = 44100, offset = 0, cuts = [], seed
       if (B.sec === 'drop') { const hook = HOOK[B.chord]; for (const [pos, m] of hook) bell(t0 + pos * BEAT / 2, m); }
       if (next && next.sec !== B.sec && next.sec !== 'outro') for (let s = 12; s < 16; s++) snare(t0 + s * STEP, 0.35 + (s - 12) * 0.15);
     }
-    if (B.sec === 'intro' && b === 1) { for (let s = 0; s < 8; s++) hat(t0 + s * BEAT / 2, false, 0.25 + s * 0.08, 0.55); riser(t0, BAR, 0.9); }
+    if (B.sec === 'intro' && b === introBars - 1) { for (let s = 0; s < 8; s++) hat(t0 + s * BEAT / 2, false, 0.25 + s * 0.08, 0.55); riser(t0, BAR, 0.9); }
     if (B.sec === 'build') {
       for (let s = 0; s < 16; s++) { if (s >= 15) break; if (s < 8 && s % 2) continue; snare(t0 + s * STEP, 0.25 + 0.6 * (s / 15)); }
       riser(t0, BAR * 0.94, 1.1);
@@ -203,7 +228,7 @@ function* renderSteps({ seconds, sampleRate = 44100, offset = 0, cuts = [], seed
     if (B.sec === 'outro') kick(t0, 0.9);
     const prev = bars[b - 1];
     if (b > 0 && (B.sec === 'groove' || B.sec === 'drop') && prev.sec !== B.sec) { crash(t0, 1); boom(t0); }
-    else if (B.sec === 'full' && (b - 6) % 8 === 0) crash(t0, 0.7);
+    else if (B.crash) crash(t0, 0.7);
     yield;
   }
   for (const c of cuts) {
@@ -250,7 +275,7 @@ function* renderSteps({ seconds, sampleRate = 44100, offset = 0, cuts = [], seed
     if (ctl) {
       let cutoff;
       switch (B.sec) {
-        case 'intro': cutoff = 320 * Math.pow(9, (b + xb) / 2); break;
+        case 'intro': cutoff = 320 * Math.pow(9, (b + xb) / introBars); break;
         case 'groove': cutoff = 2400; break;
         case 'full': cutoff = B.alt ? 3600 : 3000; break;
         case 'break': cutoff = 1500 + 700 * xb; break;
@@ -373,6 +398,11 @@ function* renderSteps({ seconds, sampleRate = 44100, offset = 0, cuts = [], seed
   const norm = peak > 0 ? 0.89 / peak : 1;
   const scaleBuf = (buf) => { for (let i = 0; i < N; i++) buf[i] *= norm; };
   scaleBuf(L); scaleBuf(R);
+  // blend the end of the loop into the moment before it starts, so it comes round without a click
+  if (loop) {
+    const from = Math.round(loop[0] * sr), to = Math.min(N, Math.round(loop[1] * sr)), n = Math.min(from, Math.round(0.04 * sr));
+    for (let k = 1; k <= n; k++) { const x = k / n; for (const buf of [L, R]) buf[to - k] = buf[to - k] * x + buf[from - k] * (1 - x); }
+  }
   return { left: L, right: R, sampleRate: sr, bars: bars.length, loopStart: Math.max(0, 2 * BAR - offset), loopEnd: Math.max(0, (bars.length - 1) * BAR - offset) };
 }
 
@@ -411,18 +441,20 @@ function toWav({ left, right, sampleRate }) {
 }
 
 // Score a video: line the first drop up with the first slide change, and swish into every cut.
-function scoreOptions(durationsMs, sampleRate = 44100) {
+// With slide ids it uses the story's song form instead: sections per slide, looping on the last one unless it's a video.
+function scoreOptions(durationsMs, sampleRate = 44100, { ids = null, ending = false } = {}) {
   const seconds = durationsMs.reduce((a, b) => a + b, 0) / 1000;
   const first = (durationsMs[0] || 0) / 1000;
   const offset = (((2 * BAR - first) % BAR) + BAR) % BAR;
   const cuts = [];
   let acc = 0;
   for (let i = 0; i < durationsMs.length - 1; i++) { acc += durationsMs[i] / 1000; cuts.push(acc); }
-  return { seconds, sampleRate, offset, cuts };
+  if (!ids) return { seconds, sampleRate, offset, cuts };
+  return { seconds, sampleRate, offset: 0, cuts, form: storyForm(ids, durationsMs, ending), loop: ending ? null : [acc, seconds] };
 }
-const scoreFor = (durationsMs, sampleRate) => render(scoreOptions(durationsMs, sampleRate));
+const scoreFor = (durationsMs, sampleRate, opts) => render(scoreOptions(durationsMs, sampleRate, opts));
 
-const api = { render, renderAsync, toWav, scoreFor, scoreOptions, plan, BPM };
+const api = { render, renderAsync, toWav, scoreFor, scoreOptions, plan, storyForm, BPM, tools: { svf, rng, mtof } };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.WrappedMusic = api;
 })(typeof self !== 'undefined' ? self : this);

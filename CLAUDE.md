@@ -7,5 +7,7 @@ If the user asks for their Wrapped, follow "For Claude: how to make someone's Wr
 - `src/analyze.js` reads `~/.claude/projects/**/*.jsonl` and Cowork's `audit.jsonl` files and builds the stats
 - `src/fun.js` holds the comparisons (water, energy, Harry Potter books and so on) and the personality rules
 - `template/wrapped.html` holds every slide; the CLI injects the stats in place of `/*__WRAPPED_DATA__*/null`
-- `scripts/export.js` drives headless Chrome and ffmpeg for `--png` and `--video`
+- `src/music.js` synthesises the original soundtrack; it runs in Node (scored to the video's slide changes) and in the page (inlined by `src/page.js`, rendered in a worker)
+- `src/page.js` builds the page: the template plus the stats and the music engine
+- `scripts/export.js` drives headless Chrome and ffmpeg: it always saves the share card into the page (`window.CARDS`, for the Share button), and makes `--png` and `--video`
 - `node bin/claude-wrapped.js --demo` renders made-up data, for testing design changes

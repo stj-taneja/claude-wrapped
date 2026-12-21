@@ -1,5 +1,6 @@
-// Saves the story as PNGs and/or an Instagram-ready MP4, using the Chrome already on your computer
-// (driven over the DevTools protocol) and ffmpeg. No npm packages needed. Needs Node 22+ for its built-in WebSocket.
+// Saves the story as PNGs and/or an Instagram-ready MP4 with its soundtrack, using the Chrome already on your computer
+// (driven over the DevTools protocol) and ffmpeg. Also saves the share card into the page for its Share button.
+// No npm packages needed. Needs Node 22+ for its built-in WebSocket.
 'use strict';
 
 const fs = require('fs');
@@ -83,30 +84,52 @@ async function open(page, url) {
   await page.evaluate('document.fonts.ready.then(() => new Promise((r) => setTimeout(r, 300)))');
 }
 
-const shot = async (page, format = 'png') => Buffer.from((await page.send('Page.captureScreenshot', { format, quality: format === 'jpeg' ? 92 : undefined, captureBeyondViewport: false })).data, 'base64');
+const shot = async (page, format = 'png', quality = 92) => Buffer.from((await page.send('Page.captureScreenshot', { format, quality: format === 'jpeg' ? quality : undefined, captureBeyondViewport: false })).data, 'base64');
 
-async function exportSlides({ htmlPath, outDir, png = true, video = false, cut = 'reel', fps = 30, music = null }) {
+// put the share card images (one per colour) into the page, so its Share button can hand them to the share sheet
+function embedCards(htmlPath, dataUrls) {
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  const next = html.replace(/window\.CARDS = (?:\/\*__SHARE_CARDS__\*\/null|\[[^\]]*\]);/, () => `window.CARDS = ${JSON.stringify(dataUrls)};`);
+  if (next !== html) fs.writeFileSync(htmlPath, next);
+}
+
+async function exportSlides({ htmlPath, outDir, png = true, video = false, cut = 'reel', fps = 30, music = null, cards = false }) {
+  const onlyCards = !png && !video;
   const chrome = findChrome();
-  if (!chrome) { console.log('\n  Skipping export: no Chrome, Chromium, Edge or Brave found. Set CHROME_PATH to use another one.'); return; }
-  if (typeof WebSocket === 'undefined') { console.log('\n  Skipping export: it needs Node 22 or newer (you have ' + process.version + ').'); return; }
+  if (!chrome) {
+    console.log(onlyCards ? '  (No Chrome found, so the page\'s Share button will suggest a screenshot instead.)'
+      : '\n  Skipping export: no Chrome, Chromium, Edge or Brave found. Set CHROME_PATH to use another one.');
+    return;
+  }
+  if (typeof WebSocket === 'undefined') {
+    console.log(onlyCards ? `  (The page's Share button needs Node 22+ to save the card image; you have ${process.version}.)`
+      : '\n  Skipping export: it needs Node 22 or newer (you have ' + process.version + ').');
+    return;
+  }
   const base = pathToFileURL(htmlPath).href;
   const page = await launch(chrome);
+  let tmpWav = null;
   try {
-    if (png) {
+    if (png || cards) {
       const dir = path.join(outDir, 'slides');
-      fs.mkdirSync(dir, { recursive: true });
       await open(page, `${base}?export=1&cut=full`);
       const n = await page.evaluate('window.__count()');
-      for (let i = 0; i < n; i++) {
-        await page.evaluate(`window.__go(${i})`);
-        fs.writeFileSync(path.join(dir, `slide-${String(i + 1).padStart(2, '0')}.png`), await shot(page));
-        process.stdout.write(`\r  Saving slides  ${i + 1}/${n}`);
+      if (png) {
+        fs.mkdirSync(dir, { recursive: true });
+        for (let i = 0; i < n; i++) {
+          await page.evaluate(`window.__go(${i})`);
+          fs.writeFileSync(path.join(dir, `slide-${String(i + 1).padStart(2, '0')}.png`), await shot(page));
+          process.stdout.write(`\r  Saving slides  ${i + 1}/${n}`);
+        }
       }
+      const jpegs = [];
       for (let p = 0; p < 4; p++) {
         await page.evaluate(`window.__palette(${p})`);
-        fs.writeFileSync(path.join(dir, `share-card-${p + 1}.png`), await shot(page));
+        if (png) fs.writeFileSync(path.join(dir, `share-card-${p + 1}.png`), await shot(page));
+        if (cards) jpegs.push('data:image/jpeg;base64,' + (await shot(page, 'jpeg', 88)).toString('base64'));
       }
-      console.log(`\n  Saved ${n} slides and 4 share cards to ${dir}`);
+      if (png) console.log(`\n  Saved ${n} slides and 4 share cards to ${dir}`);
+      if (cards) embedCards(htmlPath, jpegs);
     }
 
     if (video) {
@@ -115,6 +138,13 @@ async function exportSlides({ htmlPath, outDir, png = true, video = false, cut =
       const duration = await page.evaluate('window.__duration()');
       const frames = Math.ceil(duration * fps);
       const mp4 = path.join(outDir, `claude-wrapped-${cut}.mp4`);
+      // the built-in soundtrack, scored to this video's slide changes, unless they brought a song or asked for silence
+      if (music === null || music === undefined || music === true) {
+        const { scoreFor, toWav } = require('../src/music');
+        tmpWav = path.join(os.tmpdir(), `claude-wrapped-track-${process.pid}.wav`);
+        fs.writeFileSync(tmpWav, toWav(scoreFor(await page.evaluate('window.__durs()'), 44100)));
+        music = tmpWav;
+      }
       const args = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-'];
       if (music) args.push('-i', music, '-af', `afade=t=out:st=${Math.max(0, duration - 2)}:d=2`, '-shortest', '-c:a', 'aac', '-b:a', '192k');
       // Chrome's JPEG frames are full-range BT.601. Convert to limited-range BT.709 and tag it, so phones and Instagram show the true colours.
@@ -137,22 +167,23 @@ async function exportSlides({ htmlPath, outDir, png = true, video = false, cut =
       }
       ff.stdin.end();
       await done;
-      console.log(`\n  Saved a ${Math.round(duration)}s video to ${mp4}`);
+      console.log(`\n  Saved a ${Math.round(duration)}s video to ${mp4}${tmpWav ? ' (with the built-in soundtrack)' : music ? ' (with your song)' : ''}`);
     }
   } finally {
     page.close();
+    if (tmpWav) fs.rmSync(tmpWav, { force: true });
   }
 }
 
 module.exports = { exportSlides, findChrome };
 
-// run on its own: node scripts/export.js <path/to/index.html> [--png] [--video] [--cut reel|full] [--music song.mp3]
+// run on its own: node scripts/export.js <path/to/index.html> [--png] [--video] [--cut reel|full] [--music song.mp3 | --no-music]
 if (require.main === module) {
   const a = process.argv.slice(2);
   const html = a.find((x) => !x.startsWith('--'));
-  if (!html) { console.log('usage: node scripts/export.js <index.html> [--png] [--video] [--cut reel|full] [--music file.mp3]'); process.exit(1); }
+  if (!html) { console.log('usage: node scripts/export.js <index.html> [--png] [--video] [--cut reel|full] [--music file.mp3 | --no-music]'); process.exit(1); }
   const flag = (f) => a.includes(f);
   const val = (f) => (a.includes(f) ? a[a.indexOf(f) + 1] : null);
-  exportSlides({ htmlPath: path.resolve(html), outDir: path.dirname(path.resolve(html)), png: flag('--png') || !flag('--video'), video: flag('--video'), cut: val('--cut') || 'reel', music: val('--music') })
+  exportSlides({ htmlPath: path.resolve(html), outDir: path.dirname(path.resolve(html)), png: flag('--png') || !flag('--video'), video: flag('--video'), cut: val('--cut') || 'reel', music: flag('--no-music') ? false : val('--music'), cards: true })
     .catch((e) => { console.error(e); process.exit(1); });
 }

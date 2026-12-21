@@ -7,6 +7,7 @@ const os = require('os');
 const { execSync, spawn } = require('child_process');
 const { analyze } = require('../src/analyze');
 const { fun } = require('../src/fun');
+const { buildPage } = require('../src/page');
 
 const HELP = `
   claude-wrapped: your year with Claude, Spotify Wrapped style.
@@ -23,7 +24,8 @@ const HELP = `
   --png                Also save every slide as a 1080x1920 PNG (needs Chrome)
   --video              Also render an Instagram-ready MP4 (needs Chrome and ffmpeg)
   --cut <full|reel>    Which slides go in the video (default: reel, about 50 seconds)
-  --music <file>       Add a song to the video (mp3/m4a/wav), faded out at the end
+  --music <file>       Use your own song in the video (mp3/m4a/wav) instead of the built-in track
+  --no-music           Make the video silent
   --demo               Use made-up sample data instead of yours
   --no-open            Don't open the result in your browser
   -h, --help           Show this help
@@ -44,6 +46,7 @@ function parseArgs(argv) {
     else if (a === '--video') o.video = true;
     else if (a === '--cut') o.cut = next();
     else if (a === '--music') o.music = next();
+    else if (a === '--no-music') o.music = false;
     else if (a === '--demo') o.demo = true;
     else if (a === '--no-open') o.open = false;
     else if (a === '-h' || a === '--help') { console.log(HELP); process.exit(0); }
@@ -114,9 +117,7 @@ async function main() {
   const data = { meta: { name, year, private: !!o.private, repo: repoLabel(), version: 1 }, stats, fun: fun(stats, { planPrice: o.plan }) };
   const outDir = path.resolve(o.out || `claude-wrapped-${year || 'all-time'}`);
   fs.mkdirSync(outDir, { recursive: true });
-  const template = fs.readFileSync(path.join(__dirname, '..', 'template', 'wrapped.html'), 'utf8');
-  const json = JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
-  const html = template.replace('/*__WRAPPED_DATA__*/null', () => json);
+  const html = buildPage(data);
   const htmlPath = path.join(outDir, 'index.html');
   fs.writeFileSync(htmlPath, html);
   fs.writeFileSync(path.join(outDir, 'stats.json'), JSON.stringify(data, null, 2));
@@ -131,9 +132,13 @@ async function main() {
 
   Saved to ${htmlPath}`);
 
-  if (o.png || o.video) {
-    const { exportSlides } = require('../scripts/export');
-    await exportSlides({ htmlPath, outDir, png: o.png, video: o.video, cut: o.cut, music: o.music });
+  // Always try to save the share card into the page (for its Share button); PNGs and the video only when asked.
+  const { exportSlides } = require('../scripts/export');
+  try {
+    await exportSlides({ htmlPath, outDir, png: !!o.png, video: !!o.video, cut: o.cut, music: o.music, cards: true });
+  } catch (e) {
+    if (o.png || o.video) throw e;
+    console.log('  (Skipped the share image: ' + e.message + ')');
   }
   if (o.open) openFile(htmlPath);
   console.log('');

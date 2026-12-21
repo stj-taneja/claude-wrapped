@@ -1,6 +1,6 @@
 # Claude Wrapped ✦
 
-**Your year with Claude, told like Spotify Wrapped.** One command reads the history already on your computer and turns it into a tap-through story, a share card, and an **Instagram-ready video**.
+**Your year with Claude, told like Spotify Wrapped.** One command reads the history already on your computer and turns it into a tap-through story with its own soundtrack, a share card for your Instagram Story, and an **Instagram-ready video**.
 
 How many times you opened Claude. How many hours you spent together. How many billions of tokens went through it, how much water that drank, and what it would have cost at API prices. Your top model, tools, languages and projects, your word of the year, your Claude clock, and your Claude personality.
 
@@ -35,7 +35,16 @@ git clone https://github.com/stj-taneja/claude-wrapped && cd claude-wrapped
 node bin/claude-wrapped.js
 ```
 
-It reads your logs (about 15 seconds for a heavy year), saves `claude-wrapped-2026/index.html` and opens it. Tap or use the arrow keys, space pauses, and the last slide is your share card. Press **C** or **Card colour** to change its colour.
+It reads your logs (about 15 seconds for a heavy year), saves `claude-wrapped-2026/index.html` and opens it. Tap or use the arrow keys, space pauses, and the music starts on your first tap (**M** mutes it). The last slide is your share card: press **C** or **Card colour** to change its colour.
+
+### Share it to your Story
+
+The share card has a **Share to your Story** button. It's a 1080×1920 image, the size Instagram Stories use, with your key numbers kept clear of Instagram's top and bottom bars.
+
+- In Safari, or on a phone, it opens the share sheet: AirDrop it to your phone, or pick Instagram and choose Story.
+- In other browsers it saves `claude-wrapped-2026.jpg`. Send it to your phone, then add it to your Story.
+
+The image is saved into the page when you make your Wrapped, using the Chrome, Edge or Brave on your computer (Node 22+). Without one, the button tells you to take a screenshot instead.
 
 ## Make the Instagram video
 
@@ -44,7 +53,8 @@ node bin/claude-wrapped.js --video --png
 ```
 
 - `--video` renders `claude-wrapped-reel.mp4`: 1080×1920, 30 fps, about 50 seconds, ready for Reels and Stories. Add `--cut full` for every slide.
-- `--music song.mp3` lays a track under the video and fades it out at the end.
+- The video comes with its own soundtrack: an original synth-pop track generated in code, so it's free to post. The beat drops on the first slide change, breaks down under "The fine print" and drops again on your personality.
+- `--music song.mp3` uses your own song instead, faded out at the end. `--no-music` makes it silent, if you'd rather add a trending sound in Instagram.
 - `--png` saves every slide plus the share card in 4 styles as 1080×1920 images, for a carousel.
 
 Video and PNG export use the Chrome, Edge or Brave already on your computer, plus [ffmpeg](https://ffmpeg.org) for the video (`brew install ffmpeg`). They need Node 22 or newer. No npm packages.
@@ -83,7 +93,8 @@ Video and PNG export use the Chrome, Edge or Brave already on your computer, plu
 --claude-ai <file>   add your claude.ai chats (see below)
 --png / --video      export images / an MP4
 --cut reel|full      which slides go in the video
---music <file>       a song for the video
+--music <file>       your own song for the video
+--no-music           a silent video
 --demo               made-up sample data
 --no-open            don't open the browser
 ```
@@ -127,7 +138,7 @@ If a user pastes this repo and asks for their Claude Wrapped, here's the whole j
    npx -y github:stj-taneja/claude-wrapped --video --png --out "$HOME/claude-wrapped-2026" --name "First"
    ```
 4. If it prints `ffmpeg not found`, offer to install it (`brew install ffmpeg` on macOS, `winget install Gyan.FFmpeg` on Windows, `sudo apt install ffmpeg` on Linux), then run step 3 again.
-5. Tell them where everything is: `index.html` (the story, it opens by itself), `claude-wrapped-reel.mp4` (the Reel) and `slides/` (the PNGs and share cards). Give them the headline numbers the command printed and their personality. Don't quote prompt text from their history in the chat.
+5. Tell them where everything is: `index.html` (the story, it opens by itself; the music starts on the first tap, and the last slide has a **Share to your Story** button), `claude-wrapped-reel.mp4` (the Reel, with its own soundtrack) and `slides/` (the PNGs and share cards). Give them the headline numbers the command printed and their personality. Offer to swap the soundtrack for their own song (`--music song.mp3`) or make it silent (`--no-music`). Don't quote prompt text from their history in the chat.
 
 If they want `/claude-wrapped` for next time, clone this repo into `~/.claude/skills/claude-wrapped`.
 
@@ -136,5 +147,6 @@ If they want `/claude-wrapped` for next time, clone this repo into `~/.claude/sk
 - `template/wrapped.html`: every slide, colour and animation
 - `src/analyze.js`: what gets counted
 - `src/fun.js`: the comparisons and the personality rules
+- `src/music.js`: the soundtrack (chords, drums and song form, all in code)
 
 MIT licensed.

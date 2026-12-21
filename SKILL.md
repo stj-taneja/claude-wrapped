@@ -11,4 +11,6 @@ Run the generator that sits next to this file. It only reads local history and w
 2. If they want something to post, add `--video --png` (needs Chrome, ffmpeg and Node 22+). If it prints `ffmpeg not found`, offer to install ffmpeg and run it again. Suggest `--private` if they plan to post it: it hides project names, their first prompt, their most-sent messages and the Top projects slide. Word of the year still comes from their prompts, so suggest a glance at it before posting.
 3. Tell them where it saved, the headline numbers the command printed, and their personality. Don't paste prompt text from their history into the chat.
 
-Options: `--all`, `--plan <monthly usd>`, `--claude-ai <conversations.json>`, `--cut reel|full`, `--music <file>`, `--no-open`, `--demo`.
+The video has its own soundtrack. Offer `--music <file>` for their own song or `--no-music` for silence. The page's last slide has a Share to your Story button.
+
+Options: `--all`, `--plan <monthly usd>`, `--claude-ai <conversations.json>`, `--cut reel|full`, `--music <file>`, `--no-music`, `--no-open`, `--demo`.

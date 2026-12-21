@@ -219,6 +219,21 @@ body.export .side, body.record .side, body.export .backdrop, body.record .backdr
 @media (max-width: 1100px) { .side { top: 20px; bottom: auto; right: 20px; flex-direction: column; align-items: stretch; } .side span { display: none; } }
 @media (max-width: 700px) { .side { display: none; } .story { border-radius: 0; } }
 
+/* share button and toast (live page only) */
+.sharefab { position: absolute; z-index: 25; left: 50%; bottom: calc(60px * var(--s, .4)); transform: translateX(-50%); display: none; align-items: center; gap: 10px;
+  font: 800 15px var(--display); color: var(--ink); background: var(--acid); border: 0; border-radius: 999px; padding: 13px 22px 13px 18px; cursor: pointer;
+  box-shadow: 0 12px 34px rgba(0,0,0,.4); white-space: nowrap; animation: fabIn 700ms var(--ease) both; }
+.sharefab:hover { filter: brightness(1.07); }
+.sharefab svg { width: 19px; height: 19px; flex: none; }
+body.live.at-end .sharefab { display: inline-flex; }
+@keyframes fabIn { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.toast { position: fixed; z-index: 40; left: 50%; bottom: 28px; transform: translate(-50%, 20px); width: max-content; max-width: min(520px, 92vw); padding: 14px 20px; border-radius: 16px;
+  background: rgba(18,18,18,.94); border: 1px solid rgba(246,241,231,.16); color: var(--cream); font: 500 14px/1.45 var(--display); text-align: center;
+  opacity: 0; pointer-events: none; transition: opacity 250ms, transform 250ms var(--ease); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.side button.hot { background: var(--acid); color: var(--ink); border-color: var(--acid); }
+body.export .sharefab, body.record .sharefab, body.export .toast, body.record .toast { display: none !important; }
+
 body.static .a { animation: none !important; opacity: 1 !important; }
 body.static .tube path { animation: none !important; }
 body.static .spin, body.static .spinr, body.static .float, body.static .drift, body.static .breathe, body.static .ticker .tk, body.static .wave { animation: none !important; }
@@ -239,15 +254,21 @@ body.static .spin, body.static .spinr, body.static .float, body.static .drift, b
       <div id="slides"></div>
       <div class="taps"><div id="tapPrev"></div><div id="tapNext"></div></div>
     </div>
+    <button class="sharefab" id="shareFab" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share to your Story</button>
   </div>
 </div>
 <div class="side" id="side">
-  <span>← → or tap · space pauses</span>
+  <span>← → or tap · space pauses · M mutes</span>
   <button id="btnPause">Pause</button>
   <button id="btnReplay">Replay</button>
+  <button id="btnSound">Sound on</button>
   <button id="btnCard">Card colour</button>
+  <button id="btnShare">Share card</button>
 </div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script id="musicEngine">/*__MUSIC_ENGINE__*/</script>
+<script>window.CARDS = /*__SHARE_CARDS__*/null;</script>
 <script>window.WRAPPED = /*__WRAPPED_DATA__*/null;</script>
 <script>
 (function () {
@@ -257,6 +278,9 @@ const params = new URLSearchParams(location.search);
 const MODE = params.get('export') ? 'export' : params.get('record') ? 'record' : 'live';
 const CUT = params.get('cut') || 'full';
 let PAL = parseInt(params.get('card') || '0', 10) % 4;
+// the Reel: which slides, and how long each one stays up (the soundtrack's drops are timed to these)
+const REEL = ['intro', 'sessions', 'time', 'tokens', 'words', 'water', 'receipt', 'model', 'vocab', 'little', 'persona', 'summary'];
+const reelDur = (id) => (id === 'intro' ? 3600 : id === 'little' || id === 'summary' ? 6000 : 4000);
 document.body.classList.add(MODE);
 if (MODE === 'export') document.body.classList.add('static');
 
@@ -661,9 +685,8 @@ function buildSlides(W) {
     deco.aura('width:900px;height:900px;left:-400px;top:-300px;--sp:14s', 'rgba(255,79,163,.6)', 'rgba(255,90,54,.25)') +
     deco.aura('width:800px;height:800px;right:-380px;bottom:-260px;--sp:12s', 'rgba(198,255,61,.5)', 'rgba(139,211,255,.2)'), { dur: 10000 });
 
-  const reel = ['intro', 'sessions', 'time', 'tokens', 'words', 'water', 'receipt', 'model', 'vocab', 'little', 'persona', 'summary'];
-  const pick = CUT === 'reel' ? out.filter((s) => reel.includes(s.id)) : out;
-  if (CUT === 'reel') pick.forEach((s) => { s.dur = s.id === 'summary' ? 5500 : s.id === 'intro' ? 3600 : s.id === 'little' ? 5000 : 4000; });
+  const pick = CUT === 'reel' ? out.filter((s) => REEL.includes(s.id)) : out;
+  if (CUT === 'reel') pick.forEach((s) => { s.dur = reelDur(s.id); });
   return pick;
 }
 
@@ -788,6 +811,9 @@ function go(i, localT = 0) {
   const active = slidesEl.querySelector('.slide.active');
   fitText(active);
   story.classList.toggle('on-light', slides[idx].light);
+  const atEnd = idx === slides.length - 1;
+  document.body.classList.toggle('at-end', atEnd);
+  $('#btnShare').classList.toggle('hot', atEnd);
   $('#backdrop').style.background = `radial-gradient(circle at 50% 50%, ${BG[slides[idx].theme]}, transparent 70%)`;
   updateBars();
   updateNums(MODE === 'export' ? 1e9 : t);
@@ -822,6 +848,98 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 function setPauseLabel() { $('#btnPause').textContent = playing ? 'Pause' : 'Play'; }
+function setPlaying(v) { playing = v; setPauseLabel(); if (playing) Sound.resume(); else Sound.pause(); }
+
+// ---------- soundtrack ----------
+// An original track synthesised in the page (see src/music.js). Browsers only allow sound after a tap or key press,
+// so it starts on the first one. It renders in a worker so the slides stay smooth.
+const Sound = (() => {
+  const engine = window.WrappedMusic, btn = $('#btnSound');
+  const off = { gesture() {}, pause() {}, resume() {}, toggle() {} };
+  if (!engine || MODE !== 'live' || !(window.AudioContext || window.webkitAudioContext)) { btn.style.display = 'none'; return off; }
+  let want = true;
+  try { want = localStorage.getItem('cw-sound') !== 'off'; } catch (e) {}
+  let ctx = null, gain = null, started = false, paused = false, ready = null;
+  const label = () => { btn.textContent = want ? 'Sound on' : 'Sound off'; };
+  label();
+  const prepare = () => ready || (ready = new Promise((resolve) => {
+    const opts = engine.scoreOptions(REEL.map(reelDur), 44100);
+    const fallback = () => engine.renderAsync(opts).then(resolve, () => resolve(null));
+    try {
+      const code = $('#musicEngine').textContent + '\nonmessage = function (e) { var r = WrappedMusic.render(e.data); postMessage(r, [r.left.buffer, r.right.buffer]); };';
+      const w = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+      w.onmessage = (e) => { resolve(e.data); w.terminate(); };
+      w.onerror = (e) => { if (e.preventDefault) e.preventDefault(); w.terminate(); fallback(); };
+      w.postMessage(opts);
+    } catch (e) { fallback(); }
+  }));
+  if (want) prepare();
+  const fadeTo = (v, secs = 0.35) => {
+    if (!ctx) return;
+    const g = gain.gain, now = ctx.currentTime;
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(v, now + secs);
+  };
+  const audible = () => want && !paused;
+  const start = () => {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      gain = ctx.createGain(); gain.gain.value = 0; gain.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    if (started) return;
+    started = true;
+    prepare().then((r) => {
+      if (!r) return;
+      const buf = ctx.createBuffer(2, r.left.length, r.sampleRate);
+      buf.copyToChannel(r.left, 0); buf.copyToChannel(r.right, 1);
+      const src = ctx.createBufferSource();
+      src.buffer = buf; src.loop = true; src.loopStart = r.loopStart; src.loopEnd = r.loopEnd;
+      src.connect(gain); src.start();
+      if (audible()) fadeTo(0.85, 0.6);
+    });
+  };
+  return {
+    gesture() { if (want && !started) start(); },
+    pause() { paused = true; fadeTo(0); },
+    resume() { paused = false; if (audible() && started) fadeTo(0.85); },
+    toggle() {
+      want = !want; label();
+      try { localStorage.setItem('cw-sound', want ? 'on' : 'off'); } catch (e) {}
+      if (want) { start(); if (audible()) fadeTo(0.85); } else fadeTo(0);
+    },
+  };
+})();
+
+// ---------- share the card ----------
+// The CLI saves the share card as a JPEG inside this page (window.CARDS), one per colour, so it can be shared or saved.
+let toastTimer = 0;
+function toast(msg, ms = 5000) {
+  const el = $('#toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+function cardFile() {
+  const url = window.CARDS && (window.CARDS[PAL] || window.CARDS[0]);
+  if (!url) return null;
+  const bin = atob(url.slice(url.indexOf(',') + 1)), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new File([u8], `claude-wrapped-${(DATA && DATA.meta.year) || 'story'}.jpg`, { type: 'image/jpeg' });
+}
+function saveFile(file) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast(`Saved ${file.name}. Send it to your phone (AirDrop works), then add it to your Instagram Story.`, 7000);
+}
+function shareCard() {
+  if (idx !== slides.length - 1) go(slides.length - 1);
+  const file = cardFile();
+  if (!file) { toast('Screenshot this card to share it: ⌘⇧4 on a Mac, Win+Shift+S on Windows.', 6500); return; }
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file] }).catch((e) => { if (!e || e.name !== 'AbortError') saveFile(file); });
+  } else saveFile(file);
+}
 
 function setPalette(p) {
   PAL = p % 4;
@@ -848,23 +966,32 @@ window.__seek = (sec) => {
   return i;
 };
 window.__duration = () => slides.reduce((a, s) => a + s.dur, 0) / 1000;
+window.__durs = () => slides.map((s) => s.dur);
 window.__count = () => slides.length;
 window.__go = (i) => go(i);
 window.__palette = (p) => { go(slides.length - 1); setPalette(p); };
 
-$('#tapNext').addEventListener('click', () => { go(idx < slides.length - 1 ? idx + 1 : 0); playing = true; setPauseLabel(); });
-$('#tapPrev').addEventListener('click', () => { go(t > 1200 ? idx : idx - 1); playing = true; setPauseLabel(); });
+$('#tapNext').addEventListener('click', () => { go(idx < slides.length - 1 ? idx + 1 : 0); setPlaying(true); });
+$('#tapPrev').addEventListener('click', () => { go(t > 1200 ? idx : idx - 1); setPlaying(true); });
 story.addEventListener('pointerdown', () => { held = true; });
 addEventListener('pointerup', () => { held = false; });
+addEventListener('pointerdown', () => Sound.gesture(), true);
 addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  Sound.gesture();
   if (e.key === 'ArrowRight') go(idx + 1);
   else if (e.key === 'ArrowLeft') go(idx - 1);
-  else if (e.key === ' ') { e.preventDefault(); playing = !playing; setPauseLabel(); }
+  else if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); }
   else if (e.key === 'c') setPalette(PAL + 1);
+  else if (e.key === 'm') Sound.toggle();
+  else if (e.key === 's') shareCard();
 });
-$('#btnPause').addEventListener('click', () => { playing = !playing; setPauseLabel(); });
-$('#btnReplay').addEventListener('click', () => { go(0); playing = true; setPauseLabel(); });
+$('#btnPause').addEventListener('click', () => setPlaying(!playing));
+$('#btnReplay').addEventListener('click', () => { go(0); setPlaying(true); });
 $('#btnCard').addEventListener('click', () => { go(slides.length - 1); setPalette(PAL + 1); });
+$('#btnSound').addEventListener('click', () => Sound.toggle());
+$('#btnShare').addEventListener('click', () => shareCard());
+$('#shareFab').addEventListener('click', (e) => { e.stopPropagation(); shareCard(); });
 addEventListener('resize', fitStage);
 
 fitStage();

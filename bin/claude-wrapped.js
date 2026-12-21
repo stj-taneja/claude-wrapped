@@ -112,6 +112,7 @@ async function main() {
     stats.firstPrompt = stats.firstPrompt ? { at: stats.firstPrompt.at } : null;
     stats.projects = stats.projects.map((p, i) => ({ ...p, name: `Project ${i + 1}` }));
     stats.shortReplies = [];
+    if (stats.longestSession) stats.longestSession = { ...stats.longestSession, project: null };
   }
 
   const data = { meta: { name, year, private: !!o.private, repo: repoLabel(), version: 1 }, stats, fun: fun(stats, { planPrice: o.plan }) };
